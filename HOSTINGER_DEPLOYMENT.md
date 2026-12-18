@@ -57,7 +57,8 @@ ssh -p 65002 u986744484@147.93.88.35
 cd /home/u986744484/domains/absid.org
 git clone https://github.com/JSObeya/absid.git app
 cd app
-composer install --no-dev --optimize-autoloader --no-interaction
+composer install --no-dev --optimize-autoloader --no-scripts --no-interaction
+php artisan package:discover --no-interaction
 ```
 
 ### Step 3: Configure Production Environment
@@ -132,7 +133,8 @@ In Hostinger hPanel → **Advanced → Cron Jobs**:
    cd /home/u986744484/domains/absid.org/app
    php artisan down --retry=60
    git pull origin main
-   composer install --no-dev --optimize-autoloader --no-interaction
+   composer install --no-dev --optimize-autoloader --no-scripts --no-interaction
+php artisan package:discover --no-interaction
    php artisan migrate --force
    cp -r public/build /home/u986744484/domains/absid.org/public_html/
    php artisan optimize:clear
