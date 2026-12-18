@@ -119,30 +119,32 @@ In Hostinger hPanel → **Advanced → Cron Jobs**:
 
 ---
 
-## 4. Routine Updates (Local → GitHub → Hostinger)
+## 4. Routine Updates (One-Command Local → GitHub → Hostinger Workflow)
 
-1. Locally:
-   ```powershell
-   npm run build
-   git add .
-   git commit -m "Release description"
-   git push origin main
-   ```
-2. On Hostinger SSH:
-   ```bash
-   cd /home/u986744484/domains/absid.org/app
-   php artisan down --retry=60
-   git pull origin main
-   composer install --no-dev --optimize-autoloader --no-scripts --no-interaction
-php artisan package:discover --no-interaction
-   php artisan migrate --force
-   cp -r public/build /home/u986744484/domains/absid.org/public_html/
-   php artisan optimize:clear
-   php artisan config:cache
-   php artisan route:cache
-   php artisan view:cache
-   php artisan up
-   ```
+### Push & Deploy from Local Windows (Recommended)
+Run from `C:\laragon\www\absid-membership-portal`:
+```powershell
+# Full pipeline: Vite build -> PHPUnit tests -> Git commit & push -> Hostinger deploy + HTTP 200 smoke check
+.\scripts\push-and-deploy.ps1 -Message "Describe your change"
+
+# Faster deploy when only docs/views changed (skip tests or Vite build)
+.\scripts\push-and-deploy.ps1 -Message "Update copy" -SkipBuild -SkipTests
+
+# Trigger Hostinger pull & deploy only (when commits are already pushed to GitHub)
+.\scripts\push-and-deploy.ps1 -DeployOnly
+```
+
+### Pull Latest Changes from GitHub to Local Laragon
+```powershell
+.\scripts\pull.ps1
+```
+
+### Run Deploy Directly on Hostinger SSH
+```bash
+ssh -p 65002 u986744484@147.93.88.35 "bash /home/u986744484/domains/absid.org/app/scripts/deploy.sh main"
+```
+
+*(What `scripts/deploy.sh` does automatically: puts the site in maintenance mode with a safety `EXIT` trap, runs `git pull --ff-only`, installs Composer production packages with `--no-scripts` + `package:discover`, runs migrations, syncs `public/build`, `.htaccess`, `robots.txt`, and `index.php` into `public_html`, refreshes the `storage` symlink, rebuilds Laravel caches, brings the site back up, and verifies `https://absid.org/` returns HTTP 200.)*
 
 ---
 
