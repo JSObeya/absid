@@ -1,0 +1,193 @@
+@extends('layouts.dashboard')
+@section('title', 'Review Application '.$application->reference)
+@section('page_title', 'Application Review: '.$application->reference)
+
+@section('content')
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    {{-- Left 2 Columns: Profile, Documents, Endorsements, History --}}
+    <div class="lg:col-span-2 space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+                <div>
+                    <span class="text-xs font-bold uppercase text-[#16A34A]">{{ $application->category->name }} &bull; {{ ucfirst($application->applicant_type) }}</span>
+                    <h2 class="text-xl font-extrabold mt-0.5">{{ $application->displayName() }}</h2>
+                </div>
+                <span class="rounded-full bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 px-3.5 py-1 text-xs font-bold">
+                    {{ $application->status->label() }} (Rev {{ $application->current_revision }})
+                </span>
+            </div>
+
+            <dl class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div><dt class="text-xs text-slate-500">Email</dt><dd class="font-medium">{{ $application->profile?->email ?: $application->user->email }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Phone</dt><dd class="font-medium">{{ $application->profile?->phone ?: $application->user->phone }}</dd></div>
+                <div><dt class="text-xs text-slate-500">State / LGA</dt><dd class="font-medium">{{ $application->profile?->state }} {{ $application->profile?->lga ? '/ '.$application->profile->lga : '' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Occupation / Specialization</dt><dd class="font-medium">{{ $application->profile?->occupation }} — {{ $application->profile?->specialization_summary }}</dd></div>
+                <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Address</dt><dd>{{ $application->profile?->address ?: '—' }}</dd></div>
+                <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Qualifications &amp; Experience</dt><dd class="whitespace-pre-line">{{ $application->profile?->qualifications ?: '—' }} {{ $application->profile?->experience_summary ? "\n".$application->profile->experience_summary : '' }}</dd></div>
+            </dl>
+        </div>
+
+        {{-- Private Supporting Documents --}}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+            <h3 class="font-bold text-base mb-3">Private Supporting Documents ({{ $application->documents->count() }})</h3>
+            <div class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                @forelse($application->documents as $doc)
+                    <div class="py-2.5 flex items-center justify-between">
+                        <div>
+                            <p class="font-semibold">{{ $doc->original_filename }}</p>
+                            <p class="text-xs text-slate-500">{{ ucfirst(str_replace('_', ' ', $doc->document_type)) }}</p>
+                        </div>
+                        <a href="{{ route('files.private.application-doc', $doc) }}" class="text-xs font-semibold text-[#14532D] dark:text-emerald-400 hover:underline">Secure Download</a>
+                    </div>
+                @empty
+                    <p class="text-sm text-slate-500">No documents uploaded.</p>
+                @endforelse
+            </div>
+        </div>
+
+        {{-- Executive Endorsements --}}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-base">Executive Council Endorsements</h3>
+                <span class="rounded-full px-3 py-1 text-xs font-bold {{ $validEndorsementCount >= 2 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                    {{ $validEndorsementCount }} / 2 Valid (Rev {{ $application->current_revision }})
+                </span>
+            </div>
+            <div class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                @forelse($application->endorsements as $end)
+                    <div class="py-3 flex items-start justify-between gap-3 {{ !$end->is_valid ? 'opacity-60' : '' }}">
+                        <div>
+                            <p class="font-bold">{{ $end->executive->name }} <span class="text-xs font-normal text-slate-500">({{ $end->executive_role_snapshot }})</span></p>
+                            <p class="text-xs text-slate-500">Rev {{ $end->application_revision }} &bull; {{ ucfirst($end->decision) }} via {{ str_replace('_', ' ', $end->endorsement_method) }} &bull; {{ $end->endorsed_at->format('d M Y, H:i') }}</p>
+                            @if($end->comments)<p class="text-xs mt-1">{{ $end->comments }}</p>@endif
+                            @if(!$end->is_valid)<p class="text-xs text-rose-600 mt-1">Invalidated: {{ $end->invalidation_reason }}</p>@endif
+                        </div>
+                        @if($end->signed_document_path)
+                            <a href="{{ route('files.private.endorsement-doc', $end) }}" class="text-xs font-semibold text-[#14532D] hover:underline shrink-0">Signed Doc</a>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-sm text-slate-500">No endorsements recorded yet.</p>
+                @endforelse
+            </div>
+        </div>
+
+        {{-- Status History --}}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+            <h3 class="font-bold text-base mb-3">Workflow Audit History</h3>
+            <ol class="space-y-2 text-xs">
+                @foreach($application->statusHistories as $hist)
+                    <li class="flex items-start justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                        <div>
+                            <strong>{{ $hist->to_status }}</strong>
+                            @if($hist->reason)<span class="text-slate-600 dark:text-slate-400"> — {{ $hist->reason }}</span>@endif
+                        </div>
+                        <span class="text-slate-400 shrink-0">{{ $hist->created_at->format('d M Y H:i') }}</span>
+                    </li>
+                @endforeach
+            </ol>
+        </div>
+    </div>
+
+    {{-- Right Column: Governance Action Panels --}}
+    <div class="space-y-5">
+        {{-- 1. Issue Official Form --}}
+        @can('applications.issue_form')
+            @if(in_array($application->status, [\App\Enums\ApplicationStatus::ApplicationFeePaid, \App\Enums\ApplicationStatus::AwaitingOfficialForm]))
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-emerald-300 dark:border-emerald-800 p-5">
+                    <h3 class="font-bold text-sm mb-2">Issue Official Application Form</h3>
+                    <p class="text-xs text-slate-500 mb-3">Application fee is verified. Authorize the official form so the applicant can complete and submit.</p>
+                    <form method="POST" action="{{ route('admin.applications.issue-form', $application) }}">
+                        @csrf
+                        <button type="submit" class="w-full rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold py-2.5 text-sm">
+                            Issue Official Application Form
+                        </button>
+                    </form>
+                </div>
+            @endif
+        @endcan
+
+        {{-- 2. Preliminary Screening --}}
+        @can('applications.screen')
+            @if(in_array($application->status, [\App\Enums\ApplicationStatus::Submitted, \App\Enums\ApplicationStatus::UnderPreliminaryReview]))
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+                    <h3 class="font-bold text-sm">Preliminary Screening</h3>
+                    <form method="POST" action="{{ route('admin.applications.screen', $application) }}" class="space-y-3">
+                        @csrf
+                        <select name="outcome" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                            <option value="cleared">Clear for Executive Endorsements</option>
+                            <option value="correction_required">Return for Corrections</option>
+                        </select>
+                        <textarea name="applicant_feedback" rows="2" placeholder="Applicant-facing guidance (required if requesting corrections)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"></textarea>
+                        <textarea name="internal_notes" rows="2" placeholder="Confidential internal notes (never sent to applicant)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"></textarea>
+                        <button type="submit" class="w-full rounded-xl bg-[#14532D] text-white font-semibold py-2 text-xs">Record Screening</button>
+                    </form>
+                </div>
+            @endif
+        @endcan
+
+        {{-- 3. Individual Executive Endorsement --}}
+        @if($canEndorseNow && in_array($application->status, [\App\Enums\ApplicationStatus::AwaitingExecutiveEndorsements, \App\Enums\ApplicationStatus::PartiallyEndorsed]))
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-300 dark:border-indigo-800 p-5 space-y-3">
+                <h3 class="font-bold text-sm">Record Executive Endorsement</h3>
+                <p class="text-xs text-slate-500">Two distinct eligible Executive Council members must endorse before Council review.</p>
+                <form method="POST" action="{{ route('admin.applications.endorse', $application) }}" enctype="multipart/form-data" class="space-y-3">
+                    @csrf
+                    <select name="decision" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                        <option value="endorsed">Endorse Application</option>
+                        <option value="declined">Decline Endorsement</option>
+                    </select>
+                    <select name="endorsement_method" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                        <option value="electronic">Electronic Endorsement Acknowledgement</option>
+                        <option value="uploaded_document">Upload Signed Endorsement Document</option>
+                    </select>
+                    <input type="file" name="signed_document" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs">
+                    <textarea name="comments" rows="2" placeholder="Endorsement comments..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"></textarea>
+                    <button type="submit" class="w-full rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-semibold py-2 text-xs">Submit My Endorsement</button>
+                </form>
+            </div>
+        @endif
+
+        {{-- 4. Executive Council Formal Decision (Strictly after 2 valid endorsements) --}}
+        @can('applications.record_council_decision')
+            @if(in_array($application->status, [\App\Enums\ApplicationStatus::FullyEndorsed, \App\Enums\ApplicationStatus::AwaitingExecutiveCouncilDecision]) && $validEndorsementCount >= 2)
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-emerald-400 dark:border-emerald-700 p-5 space-y-3">
+                    <h3 class="font-bold text-sm">Record Executive Council Decision</h3>
+                    <form method="POST" action="{{ route('admin.applications.council-decision', $application) }}" class="space-y-3">
+                        @csrf
+                        <select name="decision" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                            <option value="approved">Approve Application</option>
+                            <option value="deferred">Return for Revision (Invalidates Endorsements)</option>
+                            <option value="rejected">Reject Application</option>
+                        </select>
+                        <input type="text" name="meeting_reference" required placeholder="Council Meeting / Minutes Ref" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                        <input type="date" name="meeting_date" required value="{{ now()->toDateString() }}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                        <textarea name="summary" rows="2" placeholder="Resolution summary..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"></textarea>
+                        <button type="submit" class="w-full rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-bold py-2.5 text-xs">Record Council Decision</button>
+                    </form>
+                </div>
+            @endif
+        @endcan
+
+        {{-- 5. General Body Conferral (Honorary Only) --}}
+        @can('applications.record_honorary_conferral')
+            @if($application->status === \App\Enums\ApplicationStatus::AwaitingGeneralBodyConferral)
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-amber-400 p-5 space-y-3">
+                    <h3 class="font-bold text-sm">Record General Body Conferral (Honorary)</h3>
+                    <form method="POST" action="{{ route('admin.applications.honorary-conferral', $application) }}" class="space-y-3">
+                        @csrf
+                        <select name="decision" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                            <option value="conferred">Conferred by General Body</option>
+                            <option value="declined">Declined by General Body</option>
+                        </select>
+                        <input type="text" name="general_body_meeting_reference" required placeholder="General Body Resolution Reference" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                        <input type="date" name="conferral_date" required value="{{ now()->toDateString() }}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                        <textarea name="resolution_summary" rows="2" placeholder="Resolution details..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"></textarea>
+                        <button type="submit" class="w-full rounded-xl bg-amber-600 text-white font-bold py-2 text-xs">Record Conferral</button>
+                    </form>
+                </div>
+            @endif
+        @endcan
+    </div>
+</div>
+@endsection

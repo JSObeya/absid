@@ -1,0 +1,231 @@
+<?php
+
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\ApplicationAdminController;
+use App\Http\Controllers\Admin\FinanceAdminController;
+use App\Http\Controllers\Admin\MemberAndDocumentAdminController;
+use App\Http\Controllers\Admin\OperationsAdminController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\Member\MemberPortalController;
+use App\Http\Controllers\Payment\PaymentController;
+use App\Http\Controllers\PublicSite\PublicSiteController;
+use App\Http\Controllers\SecureFileController;
+use Illuminate\Support\Facades\Route;
+
+// ============================================================================
+// 1. PUBLIC WEBSITE & SEO
+// ============================================================================
+Route::get('/', [PublicSiteController::class, 'home'])->name('home');
+Route::get('/about', [PublicSiteController::class, 'about'])->name('about');
+Route::get('/membership', [PublicSiteController::class, 'membership'])->name('membership.info');
+Route::get('/directory', [PublicSiteController::class, 'directory'])->name('directory.index');
+Route::get('/directory/{member}', [PublicSiteController::class, 'directoryShow'])->name('directory.show');
+Route::post('/directory/{member}/enquiry', [PublicSiteController::class, 'directoryEnquiry'])
+    ->middleware('throttle:contact')->name('directory.enquiry');
+
+Route::middleware('throttle:verification')->group(function () {
+    Route::get('/verify', [PublicSiteController::class, 'verifyIndex'])->name('verify.index');
+    Route::get('/verify/{token}', [PublicSiteController::class, 'verifyToken'])->name('verify.token');
+});
+
+Route::get('/training', [PublicSiteController::class, 'trainingIndex'])->name('training.index');
+Route::get('/training/{slug}', [PublicSiteController::class, 'trainingShow'])->name('training.show');
+Route::post('/training/{programme}/register', [PublicSiteController::class, 'trainingRegister'])->name('training.register');
+
+Route::get('/resources', [PublicSiteController::class, 'resourcesIndex'])->name('resources.index');
+Route::get('/resources/{slug}', [PublicSiteController::class, 'resourceShow'])->name('resources.show');
+
+Route::get('/news', [PublicSiteController::class, 'newsIndex'])->name('news.index');
+Route::get('/news/{slug}', [PublicSiteController::class, 'newsShow'])->name('news.show');
+
+Route::get('/gallery', [PublicSiteController::class, 'gallery'])->name('gallery.index');
+Route::get('/partners', [PublicSiteController::class, 'partners'])->name('partners.index');
+Route::get('/welfare', [PublicSiteController::class, 'welfareInfo'])->name('welfare.public');
+
+Route::get('/contact', [PublicSiteController::class, 'contactShow'])->name('contact.show');
+Route::post('/contact', [PublicSiteController::class, 'contactStore'])
+    ->middleware('throttle:contact')->name('contact.store');
+
+Route::get('/p/{slug}', [PublicSiteController::class, 'pageShow'])->name('page.show');
+Route::get('/sitemap.xml', [PublicSiteController::class, 'sitemap'])->name('sitemap');
+
+// ============================================================================
+// 2. PAYMENT WEBHOOKS (Signed, CSRF-Exempt)
+// ============================================================================
+Route::post('/webhooks/paystack', [PaymentController::class, 'paystackWebhook'])->name('webhooks.paystack');
+Route::post('/webhooks/flutterwave', [PaymentController::class, 'flutterwaveWebhook'])->name('webhooks.flutterwave');
+
+// ============================================================================
+// 3. AUTHENTICATION, EMAIL VERIFICATION & 2FA
+// ============================================================================
+Route::middleware('guest')->group(function () {
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    // Email Verification
+    Route::get('/email/verify', [AuthController::class, 'showVerifyNotice'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+        ->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+    Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
+        ->middleware('throttle:6,1')->name('verification.send');
+
+    // Two-Factor Challenge & Account Security
+    Route::get('/two-factor/challenge', [TwoFactorController::class, 'showChallenge'])->name('two-factor.challenge');
+    Route::post('/two-factor/challenge', [TwoFactorController::class, 'verifyChallenge'])
+        ->middleware('throttle:10,1')->name('two-factor.challenge.verify');
+
+    Route::get('/account/security', [TwoFactorController::class, 'showSecurity'])->name('account.security');
+    Route::post('/account/security/2fa/begin', [TwoFactorController::class, 'beginEnrollment'])->name('two-factor.begin');
+    Route::post('/account/security/2fa/confirm', [TwoFactorController::class, 'confirmEnrollment'])->name('two-factor.confirm');
+    Route::post('/account/security/2fa/disable', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
+    Route::post('/account/security/password', [TwoFactorController::class, 'updatePassword'])->name('account.password.update');
+});
+
+// ============================================================================
+// 4. PROTECTED PRIVATE FILE DOWNLOADS (Policy Enforced)
+// ============================================================================
+Route::middleware(['auth', '2fa'])->prefix('files/private')->name('files.private.')->group(function () {
+    Route::get('/application-document/{document}', [SecureFileController::class, 'applicationDocument'])->name('application-doc');
+    Route::get('/payment-evidence/{payment}', [SecureFileController::class, 'paymentEvidence'])->name('payment-evidence');
+    Route::get('/endorsement-document/{endorsement}', [SecureFileController::class, 'endorsementDocument'])->name('endorsement-doc');
+    Route::get('/welfare-document/{case}', [SecureFileController::class, 'welfareDocument'])->name('welfare-doc');
+});
+
+// ============================================================================
+// 5. MEMBER & APPLICANT PORTAL (Verified Email + 2FA)
+// ============================================================================
+Route::middleware(['auth', 'verified', '2fa'])->group(function () {
+    Route::get('/dashboard', fn () => redirect()->route('member.dashboard'))->name('dashboard');
+
+    Route::prefix('member')->name('member.')->group(function () {
+        Route::get('/dashboard', [MemberPortalController::class, 'dashboard'])->name('dashboard');
+        Route::post('/application/start', [MemberPortalController::class, 'startApplication'])->name('application.start');
+        Route::get('/application/{application}', [MemberPortalController::class, 'showApplicationForm'])->name('application.show');
+        Route::post('/application/{application}/draft', [MemberPortalController::class, 'saveApplicationDraft'])->name('application.draft');
+        Route::post('/application/{application}/documents', [MemberPortalController::class, 'uploadDocument'])->name('application.documents.upload');
+        Route::delete('/application/{application}/documents/{document}', [MemberPortalController::class, 'deleteDocument'])->name('application.documents.delete');
+        Route::post('/application/{application}/submit', [MemberPortalController::class, 'submitApplication'])->name('application.submit');
+
+        Route::get('/invoices', [MemberPortalController::class, 'invoices'])->name('invoices.index');
+        Route::get('/receipts/{receipt}/download', [MemberPortalController::class, 'downloadReceipt'])->name('receipts.download');
+
+        Route::get('/notifications', [MemberPortalController::class, 'notificationsIndex'])->name('notifications.index');
+        Route::post('/notifications/read', [MemberPortalController::class, 'markNotificationsRead'])->name('notifications.read');
+
+        Route::get('/support', [MemberPortalController::class, 'supportIndex'])->name('support.index');
+        Route::post('/support', [MemberPortalController::class, 'storeSupportTicket'])->name('support.store');
+
+        // Active Registered Members Only
+        Route::middleware('active.member')->group(function () {
+            Route::get('/documents', [MemberPortalController::class, 'documents'])->name('documents.index');
+            Route::get('/certificates/{certificate}/download', [MemberPortalController::class, 'downloadCertificate'])->name('certificates.download');
+            Route::get('/id-cards/{card}/download', [MemberPortalController::class, 'downloadIdCard'])->name('id-cards.download');
+
+            Route::get('/directory', [MemberPortalController::class, 'editDirectory'])->name('directory.edit');
+            Route::post('/directory', [MemberPortalController::class, 'updateDirectory'])->name('directory.update');
+
+            Route::get('/training', [MemberPortalController::class, 'trainingIndex'])->name('training.index');
+            Route::get('/training/certificate/{registration}', [MemberPortalController::class, 'downloadTrainingCertificate'])->name('training.certificate');
+
+            Route::get('/welfare', [MemberPortalController::class, 'welfareIndex'])->name('welfare.index');
+            Route::post('/welfare', [MemberPortalController::class, 'storeWelfare'])->name('welfare.store');
+        });
+    });
+
+    // Payments
+    Route::prefix('payments')->name('payments.')->group(function () {
+        Route::post('/invoices/{invoice}/online', [PaymentController::class, 'initiateOnline'])->name('online');
+        Route::post('/invoices/{invoice}/manual', [PaymentController::class, 'submitManual'])->name('manual');
+        Route::get('/sandbox/{reference}', [PaymentController::class, 'sandboxCheckout'])->name('sandbox.checkout');
+        Route::post('/sandbox/{reference}/complete', [PaymentController::class, 'sandboxComplete'])->name('sandbox.complete');
+        Route::get('/callback/{provider}', [PaymentController::class, 'callback'])->name('callback');
+    });
+});
+
+// ============================================================================
+// 6. ADMINISTRATIVE & EXECUTIVE PORTAL
+// ============================================================================
+Route::middleware(['auth', 'verified', '2fa', 'permission:admin.access'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/reports/members.csv', [AdminDashboardController::class, 'exportMembersCsv'])->name('reports.members.csv');
+
+        // Applications, Endorsements, Council Decisions & Honorary Conferrals
+        Route::get('/applications', [ApplicationAdminController::class, 'index'])->name('applications.index');
+        Route::get('/applications/{application}', [ApplicationAdminController::class, 'show'])->name('applications.show');
+        Route::post('/applications/{application}/issue-form', [ApplicationAdminController::class, 'issueForm'])->name('applications.issue-form');
+        Route::post('/applications/{application}/screen', [ApplicationAdminController::class, 'screen'])->name('applications.screen');
+        Route::post('/applications/{application}/endorse', [ApplicationAdminController::class, 'endorse'])->name('applications.endorse');
+        Route::post('/applications/{application}/council-decision', [ApplicationAdminController::class, 'recordCouncilDecision'])->name('applications.council-decision');
+        Route::post('/applications/{application}/honorary-conferral', [ApplicationAdminController::class, 'recordHonoraryConferral'])->name('applications.honorary-conferral');
+
+        Route::get('/honorary', [ApplicationAdminController::class, 'honoraryIndex'])->name('honorary.index');
+        Route::post('/honorary', [ApplicationAdminController::class, 'storeHonoraryNomination'])->name('honorary.store');
+
+        // Finance & Payments
+        Route::get('/finance', [FinanceAdminController::class, 'index'])->name('finance.index');
+        Route::post('/finance/payments/{payment}/approve', [FinanceAdminController::class, 'approveManual'])->name('finance.payments.approve');
+        Route::post('/finance/payments/{payment}/reject', [FinanceAdminController::class, 'rejectManual'])->name('finance.payments.reject');
+        Route::post('/finance/payments/{payment}/adjustment', [FinanceAdminController::class, 'createAdjustment'])->name('finance.payments.adjustment');
+        Route::post('/finance/fee-schedules/{category}', [FinanceAdminController::class, 'updateFeeSchedule'])->name('finance.fee-schedules.update');
+        Route::get('/finance/export.csv', [FinanceAdminController::class, 'exportCsv'])->name('finance.export.csv');
+
+        // Members, Directory & Certificates
+        Route::get('/members', [MemberAndDocumentAdminController::class, 'membersIndex'])->name('members.index');
+        Route::post('/members/{member}/status', [MemberAndDocumentAdminController::class, 'changeMemberStatus'])->name('members.status');
+
+        Route::get('/directory', [MemberAndDocumentAdminController::class, 'directoryIndex'])->name('directory.index');
+        Route::post('/directory/{listing}/moderate', [MemberAndDocumentAdminController::class, 'moderateDirectory'])->name('directory.moderate');
+
+        Route::get('/certificates', [MemberAndDocumentAdminController::class, 'certificatesIndex'])->name('certificates.index');
+        Route::post('/certificates/templates/{template}/approve', [MemberAndDocumentAdminController::class, 'approveTemplate'])->name('certificates.templates.approve');
+        Route::post('/certificates/signatories', [MemberAndDocumentAdminController::class, 'storeSignatory'])->name('certificates.signatories.store');
+        Route::post('/certificates/members/{member}/issue', [MemberAndDocumentAdminController::class, 'issueDocuments'])->name('certificates.members.issue');
+        Route::post('/certificates/{certificate}/revoke', [MemberAndDocumentAdminController::class, 'revokeCertificate'])->name('certificates.revoke');
+
+        // Training, Resources, Partners, Welfare, CMS
+        Route::get('/training', [OperationsAdminController::class, 'trainingIndex'])->name('training.index');
+        Route::post('/training', [OperationsAdminController::class, 'storeTraining'])->name('training.store');
+        Route::get('/training/{programme}/registrations', [OperationsAdminController::class, 'trainingRegistrations'])->name('training.registrations');
+        Route::post('/training/registrations/{registration}/attend', [OperationsAdminController::class, 'markAttendance'])->name('training.attend');
+        Route::get('/training/{programme}/export.csv', [OperationsAdminController::class, 'exportTrainingAttendanceCsv'])->name('training.export.csv');
+
+        Route::get('/resources', [OperationsAdminController::class, 'resourcesIndex'])->name('resources.index');
+        Route::post('/resources', [OperationsAdminController::class, 'storeResource'])->name('resources.store');
+
+        Route::get('/partners', [OperationsAdminController::class, 'partnersIndex'])->name('partners.index');
+        Route::post('/partners', [OperationsAdminController::class, 'storePartner'])->name('partners.store');
+        Route::post('/partners/{partner}/approve', [OperationsAdminController::class, 'approvePartner'])->name('partners.approve');
+
+        Route::get('/welfare', [OperationsAdminController::class, 'welfareIndex'])->name('welfare.index');
+        Route::post('/welfare/{case}/review', [OperationsAdminController::class, 'reviewWelfare'])->name('welfare.review');
+        Route::post('/welfare/{case}/disburse', [OperationsAdminController::class, 'disburseWelfare'])->name('welfare.disburse');
+
+        Route::get('/cms', [OperationsAdminController::class, 'cmsIndex'])->name('cms.index');
+        Route::post('/cms/posts', [OperationsAdminController::class, 'storePost'])->name('cms.posts.store');
+        Route::post('/cms/pages', [OperationsAdminController::class, 'storePage'])->name('cms.pages.store');
+        Route::post('/cms/announcements', [OperationsAdminController::class, 'storeAnnouncement'])->name('cms.announcements.store');
+
+        // Users, Roles, Executive Appointments, Settings, Audit Logs
+        Route::get('/users', [OperationsAdminController::class, 'usersIndex'])->name('users.index');
+        Route::post('/users/{user}/roles', [OperationsAdminController::class, 'syncUserRoles'])->name('users.roles.sync');
+        Route::post('/users/executive-appointments', [OperationsAdminController::class, 'storeExecutiveAppointment'])->name('users.appointments.store');
+
+        Route::get('/settings', [OperationsAdminController::class, 'settingsIndex'])->name('settings.index');
+        Route::post('/settings', [OperationsAdminController::class, 'updateSettings'])->name('settings.update');
+
+        Route::get('/audit-logs', [OperationsAdminController::class, 'auditIndex'])->name('audit.index');
+    });

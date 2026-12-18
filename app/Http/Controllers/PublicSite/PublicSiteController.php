@@ -1,0 +1,375 @@
+<?php
+
+namespace App\Http\Controllers\PublicSite;
+
+use App\Enums\MembershipStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Application;
+use App\Models\ContactEnquiry;
+use App\Models\DirectoryListing;
+use App\Models\EventRegistration;
+use App\Models\ExecutiveAppointment;
+use App\Models\Faq;
+use App\Models\MediaItem;
+use App\Models\Member;
+use App\Models\MembershipCategory;
+use App\Models\Page;
+use App\Models\Partner;
+use App\Models\Post;
+use App\Models\ProfessionalSpecialization;
+use App\Models\ResourceCategory;
+use App\Models\SystemSetting;
+use App\Models\TechnicalResource;
+use App\Models\TrainingProgramme;
+use App\Services\Analytics\DashboardAnalyticsService;
+use App\Services\Document\CertificateService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\View\View;
+
+class PublicSiteController extends Controller
+{
+    public function __construct(
+        private readonly DashboardAnalyticsService $analytics,
+        private readonly CertificateService $certificateService
+    ) {}
+
+    public function home(): View
+    {
+        return view('public.home', [
+            'vision' => SystemSetting::getValue('org_vision'),
+            'mission' => SystemSetting::getValue('org_mission'),
+            'objectives' => SystemSetting::getValue('org_objectives', []),
+            'heroHeadline' => SystemSetting::getValue('hero_headline', 'Powering a Sustainable Future Through Professional Excellence.'),
+            'categories' => MembershipCategory::with('activeFeeSchedule')->where('is_active', true)->orderBy('sort_order')->get(),
+            'verifiedStats' => $this->analytics->getPublicVerifiedStats(),
+            'upcomingEvents' => TrainingProgramme::where('status', 'published')->where('starts_at', '>=', now())->orderBy('starts_at')->limit(3)->get(),
+            'latestPosts' => Post::published()->latest('published_at')->limit(3)->get(),
+            'featuredResources' => TechnicalResource::with('category')->where('access_level', 'public')->where('review_status', 'approved')->whereNotNull('published_at')->latest('published_at')->limit(3)->get(),
+            'featuredListings' => DirectoryListing::with(['member.category', 'member.specializations'])
+                ->where('consent_given', true)
+                ->where('approval_status', 'approved')
+                ->where('is_featured', true)
+                ->whereHas('member', fn ($q) => $q->where('status', MembershipStatus::Active->value))
+                ->limit(3)->get(),
+            'partners' => Partner::publiclyApproved()->orderBy('name')->limit(6)->get(),
+            'faqs' => Faq::where('is_published', true)->orderBy('sort_order')->limit(5)->get(),
+        ]);
+    }
+
+    public function about(): View
+    {
+        return view('public.about', [
+            'vision' => SystemSetting::getValue('org_vision'),
+            'mission' => SystemSetting::getValue('org_mission'),
+            'objectives' => SystemSetting::getValue('org_objectives', []),
+            'executives' => ExecutiveAppointment::with('user')
+                ->where('is_active', true)
+                ->orderBy('appointed_at')
+                ->get(),
+            'governancePages' => Page::whereIn('slug', ['code-of-conduct', 'privacy-policy', 'terms-of-use'])
+                ->where('status', 'published')->get(),
+        ]);
+    }
+
+    public function membership(Request $request): View
+    {
+        $trackedApplication = null;
+        $trackRef = trim((string) $request->query('track', ''));
+        if ($trackRef !== '') {
+            $trackedApplication = Application::with('category')
+                ->where('reference', strtoupper($trackRef))
+                ->first();
+        }
+
+        return view('public.membership', [
+            'categories' => MembershipCategory::with('activeFeeSchedule')->where('is_active', true)->orderBy('sort_order')->get(),
+            'faqs' => Faq::where('is_published', true)->where('category', 'membership')->orderBy('sort_order')->get(),
+            'trackRef' => $trackRef,
+            'trackedApplication' => $trackedApplication,
+        ]);
+    }
+
+    public function directory(Request $request): View
+    {
+        $query = DirectoryListing::with(['member.category', 'member.specializations'])
+            ->where('consent_given', true)
+            ->where('approval_status', 'approved')
+            ->whereHas('member', fn ($q) => $q->where('status', MembershipStatus::Active->value));
+
+        if ($search = trim((string) $request->query('q', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('business_name', 'like', "%{$search}%")
+                    ->orWhere('services_offered', 'like', "%{$search}%")
+                    ->orWhere('bio', 'like', "%{$search}%")
+                    ->orWhereHas('member', fn ($mq) => $mq->where('display_name', 'like', "%{$search}%"));
+            });
+        }
+
+        if ($category = $request->query('category')) {
+            $query->whereHas('member.category', fn ($q) => $q->where('slug', $category));
+        }
+
+        if ($spec = $request->query('specialization')) {
+            $query->whereHas('member.specializations', fn ($q) => $q->where('slug', $spec));
+        }
+
+        if ($state = trim((string) $request->query('state', ''))) {
+            $query->where('state', 'like', "%{$state}%");
+        }
+
+        if ($lga = trim((string) $request->query('lga', ''))) {
+            $query->where('lga', 'like', "%{$lga}%");
+        }
+
+        return view('public.directory', [
+            'listings' => $query->latest('approved_at')->paginate(12)->withQueryString(),
+            'categories' => MembershipCategory::where('is_active', true)->orderBy('sort_order')->get(),
+            'specializations' => ProfessionalSpecialization::where('is_active', true)->orderBy('sort_order')->get(),
+        ]);
+    }
+
+    public function directoryShow(Member $member): View
+    {
+        $listing = $member->directoryListing()->with(['member.category', 'member.specializations'])->first();
+        abort_unless($listing && $listing->isPubliclyVisible(), 404);
+
+        return view('public.directory-show', [
+            'member' => $member,
+            'listing' => $listing,
+        ]);
+    }
+
+    public function directoryEnquiry(Request $request, Member $member): RedirectResponse
+    {
+        $listing = $member->directoryListing;
+        abort_unless($listing && $listing->isPubliclyVisible(), 404);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'subject' => ['required', 'string', 'max:200'],
+            'message' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+
+        ContactEnquiry::create([
+            ...$validated,
+            'target_member_id' => $member->id,
+            'status' => 'new',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Your enquiry has been logged and forwarded to the listed ABSID member.');
+    }
+
+    public function verifyIndex(Request $request): View
+    {
+        $query = trim((string) $request->query('q', ''));
+        $result = $query !== '' ? $this->certificateService->verifyPublic($query) : null;
+
+        return view('public.verify', [
+            'query' => $query,
+            'result' => $result,
+            'searched' => $query !== '',
+        ]);
+    }
+
+    public function verifyToken(string $token): View
+    {
+        $result = $this->certificateService->verifyPublic($token);
+
+        return view('public.verify', [
+            'query' => $token,
+            'result' => $result,
+            'searched' => true,
+        ]);
+    }
+
+    public function trainingIndex(Request $request): View
+    {
+        $programmes = TrainingProgramme::where('status', 'published')
+            ->when($request->query('type'), fn ($q, $type) => $q->where('type', $type))
+            ->orderBy('starts_at')
+            ->paginate(9)
+            ->withQueryString();
+
+        return view('public.training', ['programmes' => $programmes]);
+    }
+
+    public function trainingShow(string $slug): View
+    {
+        $programme = TrainingProgramme::where('slug', $slug)
+            ->where('status', 'published')
+            ->firstOrFail();
+
+        return view('public.training-show', [
+            'programme' => $programme,
+            'activeCount' => $programme->activeRegistrationsCount(),
+        ]);
+    }
+
+    public function trainingRegister(Request $request, TrainingProgramme $programme): RedirectResponse
+    {
+        abort_unless($programme->status === 'published', 404);
+
+        if ($programme->members_only && (! $request->user() || ! $request->user()->isActiveMember())) {
+            return back()->with('error', 'This training programme is restricted to active registered ABSID members.');
+        }
+
+        $validated = $request->validate([
+            'participant_name' => ['required', 'string', 'max:150'],
+            'participant_email' => ['required', 'email', 'max:150'],
+            'participant_phone' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $email = strtolower(trim($validated['participant_email']));
+        if ($programme->registrations()->where('participant_email', $email)->exists()) {
+            return back()->with('warning', 'This email address is already registered for this programme.');
+        }
+
+        $status = $programme->isFull() ? 'waitlisted' : 'registered';
+
+        EventRegistration::create([
+            'training_programme_id' => $programme->id,
+            'user_id' => $request->user()?->id,
+            'member_id' => $request->user()?->member?->id,
+            'participant_name' => trim($validated['participant_name']),
+            'participant_email' => $email,
+            'participant_phone' => $validated['participant_phone'] ?? null,
+            'status' => $status,
+        ]);
+
+        return back()->with('success', $status === 'waitlisted'
+            ? 'Capacity has been reached; you have been added to the waiting list.'
+            : 'You have been registered for this programme successfully.');
+    }
+
+    public function resourcesIndex(Request $request): View
+    {
+        $isMember = $request->user()?->isActiveMember() ?? false;
+
+        $resources = TechnicalResource::with('category')
+            ->where('review_status', 'approved')
+            ->whereNotNull('published_at')
+            ->when(! $isMember, fn ($q) => $q->where('access_level', 'public'))
+            ->when($request->query('category'), fn ($q, $slug) => $q->whereHas('category', fn ($cq) => $cq->where('slug', $slug)))
+            ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$s}%")->orWhere('summary', 'like', "%{$s}%")))
+            ->latest('published_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('public.resources', [
+            'resources' => $resources,
+            'categories' => ResourceCategory::orderBy('sort_order')->get(),
+            'isMember' => $isMember,
+        ]);
+    }
+
+    public function resourceShow(Request $request, string $slug): View
+    {
+        $resource = TechnicalResource::with('category')
+            ->where('slug', $slug)
+            ->where('review_status', 'approved')
+            ->whereNotNull('published_at')
+            ->firstOrFail();
+
+        if ($resource->access_level === 'members_only' && ! ($request->user()?->isActiveMember() || $request->user()?->can('resources.manage'))) {
+            abort(403, 'This technical resource is available exclusively to active registered ABSID members.');
+        }
+
+        return view('public.resource-show', ['resource' => $resource]);
+    }
+
+    public function newsIndex(Request $request): View
+    {
+        $posts = Post::published()
+            ->when($request->query('category'), fn ($q, $cat) => $q->where('category', $cat))
+            ->when($request->query('q'), fn ($q, $s) => $q->where('title', 'like', "%{$s}%"))
+            ->latest('published_at')
+            ->paginate(9)
+            ->withQueryString();
+
+        return view('public.news', ['posts' => $posts]);
+    }
+
+    public function newsShow(string $slug): View
+    {
+        $post = Post::published()->with('author')->where('slug', $slug)->firstOrFail();
+
+        return view('public.news-show', ['post' => $post]);
+    }
+
+    public function gallery(): View
+    {
+        return view('public.gallery', [
+            'items' => MediaItem::where('is_published', true)->latest()->paginate(12),
+        ]);
+    }
+
+    public function partners(): View
+    {
+        return view('public.partners', [
+            'partners' => Partner::publiclyApproved()->orderBy('category')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function welfareInfo(): View
+    {
+        return view('public.welfare', [
+            'welfareEnabled' => (bool) SystemSetting::getValue('welfare_enabled', false),
+        ]);
+    }
+
+    public function contactShow(): View
+    {
+        return view('public.contact');
+    }
+
+    public function contactStore(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'subject' => ['required', 'string', 'max:200'],
+            'message' => ['required', 'string', 'min:10', 'max:3000'],
+        ]);
+
+        ContactEnquiry::create([
+            ...$validated,
+            'status' => 'new',
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Thank you for contacting ABSID. Your enquiry has been received.');
+    }
+
+    public function pageShow(string $slug): View
+    {
+        $page = Page::where('slug', $slug)
+            ->where('status', 'published')
+            ->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))
+            ->firstOrFail();
+
+        return view('public.page', ['page' => $page]);
+    }
+
+    public function sitemap(): Response
+    {
+        $staticUrls = [
+            route('home'), route('about'), route('membership.info'),
+            route('directory.index'), route('verify.index'), route('training.index'),
+            route('resources.index'), route('news.index'), route('gallery.index'),
+            route('partners.index'), route('welfare.public'), route('contact.show'),
+        ];
+
+        $pages = Page::where('status', 'published')->pluck('slug')->map(fn ($s) => route('page.show', $s))->all();
+        $posts = Post::published()->pluck('slug')->map(fn ($s) => route('news.show', $s))->all();
+
+        $xml = view('public.sitemap', ['urls' => array_merge($staticUrls, $pages, $posts)])->render();
+
+        return response($xml, 200, ['Content-Type' => 'application/xml']);
+    }
+}

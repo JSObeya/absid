@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class MembershipIdCard extends Model
+{
+    protected $fillable = [
+        'member_id', 'card_number', 'verification_token', 'version',
+        'template_id', 'status', 'issued_at', 'issued_by',
+        'revoked_at', 'revocation_reason', 'snapshot',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'version' => 'integer',
+            'issued_at' => 'datetime',
+            'revoked_at' => 'datetime',
+            'snapshot' => 'array',
+        ];
+    }
+
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class);
+    }
+
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(DocumentTemplate::class, 'template_id');
+    }
+}

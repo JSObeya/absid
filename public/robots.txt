@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /member/
+Disallow: /dashboard/
+Disallow: /account/
+Disallow: /files/private/
+Disallow: /two-factor/
+Disallow: /payments/
+
+Sitemap: /sitemap.xml

@@ -1,0 +1,454 @@
+<?php
+
+namespace App\Http\Controllers\Member;
+
+use App\Exceptions\WorkflowException;
+use App\Http\Controllers\Controller;
+use App\Models\Announcement;
+use App\Models\Application;
+use App\Models\ApplicationDocument;
+use App\Models\DirectoryListing;
+use App\Models\EventRegistration;
+use App\Models\Invoice;
+use App\Models\MembershipCategory;
+use App\Models\MembershipCertificate;
+use App\Models\MembershipIdCard;
+use App\Models\PaymentReceipt;
+use App\Models\ProfessionalSpecialization;
+use App\Models\SupportTicket;
+use App\Models\SystemSetting;
+use App\Services\Document\CertificateService;
+use App\Services\Document\PrivateFileService;
+use App\Services\Operations\WelfareService;
+use App\Services\Security\AuditLogService;
+use App\Services\Workflow\ApplicationWorkflowService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class MemberPortalController extends Controller
+{
+    public function __construct(
+        private readonly ApplicationWorkflowService $workflow,
+        private readonly PrivateFileService $privateFiles,
+        private readonly CertificateService $certificates,
+        private readonly WelfareService $welfare,
+        private readonly AuditLogService $audit
+    ) {}
+
+    public function dashboard(Request $request): View
+    {
+        $user = $request->user();
+        $application = $user->applications()
+            ->with(['category', 'feeSchedule', 'profile', 'invoices.payments', 'statusHistories', 'reviews'])
+            ->latest()
+            ->first();
+
+        $member = $user->member()->with(['category', 'activeCertificate', 'activeIdCard', 'directoryListing'])->first();
+        $selfCategories = MembershipCategory::with('activeFeeSchedule')
+            ->where('is_active', true)
+            ->where('allows_self_application', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        $announcements = Announcement::where('is_published', true)
+            ->latest('published_at')
+            ->limit(4)
+            ->get();
+
+        return view('member.dashboard', [
+            'user' => $user,
+            'application' => $application,
+            'member' => $member,
+            'selfCategories' => $selfCategories,
+            'announcements' => $announcements,
+            'unpaidInvoices' => $user->invoices()->whereIn('status', ['unpaid', 'pending_verification'])->latest()->get(),
+            'validEndorsementCount' => $application ? $application->validEndorsementCount() : 0,
+        ]);
+    }
+
+    public function startApplication(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'membership_category_id' => ['required', 'integer', 'exists:membership_categories,id'],
+            'applicant_type' => ['required', 'in:individual,business'],
+        ]);
+
+        $category = MembershipCategory::findOrFail($validated['membership_category_id']);
+
+        try {
+            $app = $this->workflow->startApplication($request->user(), $category, $validated['applicant_type']);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('member.invoices.index')
+            ->with('success', "Application {$app->reference} created! Please settle the non-refundable application fee invoice to unlock the official application form.");
+    }
+
+    public function showApplicationForm(Request $request, Application $application): View|RedirectResponse
+    {
+        abort_unless($request->user()->can('view', $application), 403);
+        $application->load(['category', 'profile', 'documents', 'reviews', 'statusHistories']);
+
+        if (! $application->form_issued_at) {
+            return redirect()->route('member.dashboard')
+                ->with('warning', 'Your official application form has not been issued yet. It becomes available after application fee verification and authorization by the General Secretary.');
+        }
+
+        return view('member.application-wizard', [
+            'application' => $application,
+            'profile' => $application->profile,
+            'canEdit' => $request->user()->can('editForm', $application),
+        ]);
+    }
+
+    public function saveApplicationDraft(Request $request, Application $application): RedirectResponse
+    {
+        abort_unless($request->user()->can('editForm', $application), 403);
+
+        $validated = $request->validate([
+            'applicant_type' => ['nullable', 'in:individual,business'],
+            'full_name' => ['nullable', 'string', 'max:150'],
+            'business_name' => ['nullable', 'string', 'max:180'],
+            'contact_person' => ['nullable', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:150'],
+            'state' => ['nullable', 'string', 'max:80'],
+            'lga' => ['nullable', 'string', 'max:100'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'occupation' => ['nullable', 'string', 'max:120'],
+            'specialization_summary' => ['nullable', 'string', 'max:255'],
+            'qualifications' => ['nullable', 'string', 'max:2000'],
+            'industry_involvement' => ['nullable', 'string', 'max:2000'],
+            'technical_training' => ['nullable', 'string', 'max:2000'],
+            'certifications' => ['nullable', 'string', 'max:2000'],
+            'experience_years' => ['nullable', 'integer', 'min:0', 'max:80'],
+            'experience_summary' => ['nullable', 'string', 'max:2000'],
+            'practice_evidence_notes' => ['nullable', 'string', 'max:2000'],
+            'cac_registration_number' => ['nullable', 'string', 'max:80'],
+            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'],
+        ]);
+
+        $profileData = collect($validated)->except(['applicant_type', 'photo'])->all();
+
+        if ($request->hasFile('photo')) {
+            try {
+                $stored = $this->privateFiles->store($request->file('photo'), "applications/{$application->id}/photos", ['image/jpeg', 'image/png'], 2048);
+                $profileData['photo_path'] = $stored['path'];
+            } catch (\InvalidArgumentException $e) {
+                return back()->withErrors(['photo' => $e->getMessage()])->withInput();
+            }
+        }
+
+        try {
+            $this->workflow->saveDraft($application, $profileData, $request->user(), $validated['applicant_type'] ?? null);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Application draft saved successfully.');
+    }
+
+    public function uploadDocument(Request $request, Application $application): RedirectResponse
+    {
+        abort_unless($request->user()->can('editForm', $application), 403);
+
+        $validated = $request->validate([
+            'document_type' => ['required', 'string', 'max:80'],
+            'document' => ['required', 'file', 'max:5120'],
+        ]);
+
+        try {
+            $stored = $this->privateFiles->store($request->file('document'), "applications/{$application->id}/documents");
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['document' => $e->getMessage()]);
+        }
+
+        $doc = ApplicationDocument::create([
+            'application_id' => $application->id,
+            'document_type' => $validated['document_type'],
+            'original_filename' => $stored['original_name'],
+            'storage_disk' => 'private',
+            'storage_path' => $stored['path'],
+            'mime_type' => $stored['mime'],
+            'size_bytes' => $stored['size'],
+            'sha256_hash' => $stored['sha256'],
+            'uploaded_by' => $request->user()->id,
+        ]);
+
+        $this->audit->log('application.document_uploaded', $doc, null, [
+            'application_id' => $application->id,
+            'document_type' => $doc->document_type,
+        ], $request->user());
+
+        return back()->with('success', 'Supporting document uploaded securely to private storage.');
+    }
+
+    public function deleteDocument(Request $request, Application $application, ApplicationDocument $document): RedirectResponse
+    {
+        abort_unless($request->user()->can('editForm', $application) && $document->application_id === $application->id, 403);
+
+        $this->privateFiles->deleteIfExists($document->storage_path);
+        $document->delete();
+
+        return back()->with('success', 'Document removed.');
+    }
+
+    public function submitApplication(Request $request, Application $application): RedirectResponse
+    {
+        abort_unless($request->user()->can('editForm', $application), 403);
+
+        $validated = $request->validate([
+            'declaration_accepted' => ['accepted'],
+            'good_character_declared' => ['accepted'],
+            'rules_accepted' => ['accepted'],
+            'privacy_acknowledged' => ['accepted'],
+            'declaration_signed_name' => ['required', 'string', 'min:3', 'max:150'],
+        ]);
+
+        // Ensure essential profile fields exist before submission
+        $profile = $application->profile;
+        if (! $profile || empty($profile->phone) || empty($profile->state) || empty($profile->address)) {
+            return back()->with('error', 'Please save your personal/business information (phone, state, and address) before submitting.');
+        }
+
+        try {
+            $this->workflow->submitApplication($application, $validated, $request->user(), $request->ip());
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('member.dashboard')
+            ->with('success', 'Your official ABSID membership application has been submitted for preliminary screening!');
+    }
+
+    public function invoices(Request $request): View
+    {
+        $invoices = $request->user()->invoices()
+            ->with(['application.category', 'payments', 'receipt'])
+            ->latest()
+            ->get();
+
+        return view('member.invoices', [
+            'invoices' => $invoices,
+            'bankDetails' => [
+                'bank_name' => SystemSetting::getValue('bank_name', ''),
+                'account_name' => SystemSetting::getValue('bank_account_name', ''),
+                'account_number' => SystemSetting::getValue('bank_account_number', ''),
+                'instructions' => SystemSetting::getValue('bank_instructions', ''),
+            ],
+            'sandboxMode' => (bool) config('absid.payments.sandbox_mode', true),
+        ]);
+    }
+
+    public function downloadReceipt(Request $request, PaymentReceipt $receipt)
+    {
+        $receipt->load(['payment', 'invoice.user']);
+        abort_unless($request->user()->id === $receipt->invoice->user_id || $request->user()->can('finance.view'), 403);
+
+        $pdf = Pdf::loadView('pdf.receipt', [
+            'receipt' => $receipt,
+            'invoice' => $receipt->invoice,
+            'payment' => $receipt->payment,
+            'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download($receipt->receipt_number.'.pdf');
+    }
+
+    public function documents(Request $request): View
+    {
+        $member = $request->user()->member()->with(['category', 'certificates', 'idCards'])->firstOrFail();
+
+        return view('member.documents', [
+            'member' => $member,
+            'activeCertificate' => $member->activeCertificate()->first(),
+            'activeIdCard' => $member->activeIdCard()->first(),
+            'templatesApproved' => $this->certificates->canIssueProductionDocuments(),
+        ]);
+    }
+
+    public function downloadCertificate(Request $request, MembershipCertificate $certificate)
+    {
+        $member = $certificate->member;
+        abort_unless($request->user()->id === $member->user_id || $request->user()->can('certificates.issue'), 403);
+        abort_unless($certificate->isValid() || $request->user()->can('certificates.issue'), 403, 'This certificate is no longer active.');
+
+        return $this->certificates->generateCertificatePdf($certificate)
+            ->download($certificate->certificate_number.'.pdf');
+    }
+
+    public function downloadIdCard(Request $request, MembershipIdCard $card)
+    {
+        $member = $card->member;
+        abort_unless($request->user()->id === $member->user_id || $request->user()->can('certificates.issue'), 403);
+        abort_unless($card->status === 'active' || $request->user()->can('certificates.issue'), 403);
+
+        return $this->certificates->generateIdCardPdf($card)
+            ->download($card->card_number.'.pdf');
+    }
+
+    public function editDirectory(Request $request): View
+    {
+        $member = $request->user()->member()->with(['directoryListing', 'specializations'])->firstOrFail();
+
+        return view('member.directory', [
+            'member' => $member,
+            'listing' => $member->directoryListing ?? new DirectoryListing(['member_id' => $member->id]),
+            'specializations' => ProfessionalSpecialization::where('is_active', true)->orderBy('sort_order')->get(),
+            'selectedSpecs' => $member->specializations->pluck('id')->all(),
+        ]);
+    }
+
+    public function updateDirectory(Request $request): RedirectResponse
+    {
+        $member = $request->user()->member()->firstOrFail();
+
+        $validated = $request->validate([
+            'consent_given' => ['nullable', 'boolean'],
+            'business_name' => ['nullable', 'string', 'max:180'],
+            'bio' => ['nullable', 'string', 'max:2000'],
+            'services_offered' => ['nullable', 'string', 'max:2000'],
+            'service_locations' => ['nullable', 'string', 'max:255'],
+            'state' => ['nullable', 'string', 'max:80'],
+            'lga' => ['nullable', 'string', 'max:100'],
+            'business_phone' => ['nullable', 'string', 'max:40'],
+            'business_email' => ['nullable', 'email', 'max:150'],
+            'website_url' => ['nullable', 'url', 'max:255'],
+            'specializations' => ['nullable', 'array'],
+            'specializations.*' => ['integer', 'exists:professional_specializations,id'],
+        ]);
+
+        $consent = $request->boolean('consent_given');
+        $listing = DirectoryListing::firstOrNew(['member_id' => $member->id]);
+        $listing->fill(collect($validated)->except(['consent_given', 'specializations'])->all());
+        $listing->consent_given = $consent;
+        if ($consent && ! $listing->consent_given_at) {
+            $listing->consent_given_at = now();
+        }
+        // Admin approval is required before public listing (or after significant profile updates)
+        $listing->approval_status = $consent ? 'pending_approval' : 'draft';
+        $listing->save();
+
+        if (isset($validated['specializations'])) {
+            $member->specializations()->sync($validated['specializations']);
+        }
+
+        $this->audit->log('directory.profile_updated', $listing, null, [
+            'consent_given' => $consent,
+            'approval_status' => $listing->approval_status,
+        ], $request->user());
+
+        return back()->with('success', $consent
+            ? 'Your directory profile has been saved and submitted for administrative approval.'
+            : 'Directory listing consent withdrawn. Your profile is hidden from the public directory.');
+    }
+
+    public function trainingIndex(Request $request): View
+    {
+        $registrations = EventRegistration::with('programme')
+            ->where('user_id', $request->user()->id)
+            ->latest()
+            ->get();
+
+        return view('member.training', ['registrations' => $registrations]);
+    }
+
+    public function downloadTrainingCertificate(Request $request, EventRegistration $registration)
+    {
+        abort_unless($registration->user_id === $request->user()->id || $request->user()->can('training.manage'), 403);
+        abort_unless($registration->status === 'attended' && $registration->certificate_number, 404);
+
+        $registration->load('programme');
+        $pdf = Pdf::loadView('pdf.training-certificate', [
+            'registration' => $registration,
+            'programme' => $registration->programme,
+            'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download($registration->certificate_number.'.pdf');
+    }
+
+    public function welfareIndex(Request $request): View
+    {
+        $member = $request->user()->member()->firstOrFail();
+
+        return view('member.welfare', [
+            'welfareEnabled' => (bool) SystemSetting::getValue('welfare_enabled', false),
+            'cases' => $member->welfareCases()->latest()->get(),
+        ]);
+    }
+
+    public function storeWelfare(Request $request): RedirectResponse
+    {
+        $member = $request->user()->member()->firstOrFail();
+
+        $validated = $request->validate([
+            'assistance_category' => ['required', 'string', 'max:80'],
+            'summary' => ['required', 'string', 'max:200'],
+            'details' => ['required', 'string', 'min:20', 'max:3000'],
+            'requested_amount_ngn' => ['nullable', 'numeric', 'min:0', 'max:50000000'],
+            'supporting_document' => ['nullable', 'file', 'max:5120'],
+        ]);
+
+        $docPath = null;
+        if ($request->hasFile('supporting_document')) {
+            try {
+                $stored = $this->privateFiles->store($request->file('supporting_document'), "welfare/{$member->id}");
+                $docPath = $stored['path'];
+            } catch (\InvalidArgumentException $e) {
+                return back()->withErrors(['supporting_document' => $e->getMessage()])->withInput();
+            }
+        }
+
+        try {
+            $this->welfare->submitCase($member, $validated, $docPath);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Your confidential welfare request has been submitted for review.');
+    }
+
+    public function notificationsIndex(Request $request): View
+    {
+        return view('member.notifications', [
+            'notifications' => $request->user()->notifications()->paginate(15),
+        ]);
+    }
+
+    public function markNotificationsRead(Request $request): RedirectResponse
+    {
+        $request->user()->unreadNotifications->markAsRead();
+
+        return back()->with('success', 'All notifications marked as read.');
+    }
+
+    public function supportIndex(Request $request): View
+    {
+        return view('member.support', [
+            'tickets' => $request->user()->supportTickets()->latest()->get(),
+        ]);
+    }
+
+    public function storeSupportTicket(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'subject' => ['required', 'string', 'max:200'],
+            'message' => ['required', 'string', 'min:10', 'max:3000'],
+        ]);
+
+        SupportTicket::create([
+            'reference' => 'ABSID-TKT-'.now()->format('Ymd').'-'.strtoupper(Str::random(4)),
+            'user_id' => $request->user()->id,
+            'subject' => $validated['subject'],
+            'message' => $validated['message'],
+            'status' => 'open',
+        ]);
+
+        return back()->with('success', 'Support ticket submitted. The ABSID Secretariat will respond shortly.');
+    }
+}

@@ -1,0 +1,26 @@
+*.log
+.DS_Store
+.env
+.env.backup
+.env.production
+.phpactor.json
+.phpunit.result.cache
+/.fleet
+/.idea
+/.nova
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+/node_modules
+# Note: /public/build is tracked so Hostinger shared hosting (no Node.js) receives pre-compiled Vite assets on git pull.
+/public/hot
+/public/storage
+/storage/app/private/*
+!/storage/app/private/.gitignore
+/storage/*.key
+/storage/pail
+/vendor
+Homestead.json
+Homestead.yaml
+Thumbs.db

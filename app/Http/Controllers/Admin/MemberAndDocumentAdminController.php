@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\MembershipStatus;
+use App\Exceptions\WorkflowException;
+use App\Http\Controllers\Controller;
+use App\Models\AuthorizedSignatory;
+use App\Models\DirectoryListing;
+use App\Models\DocumentTemplate;
+use App\Models\Member;
+use App\Models\MembershipCertificate;
+use App\Services\Document\CertificateService;
+use App\Services\Document\PrivateFileService;
+use App\Services\Membership\RegistrationCompletionService;
+use App\Services\Security\AuditLogService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class MemberAndDocumentAdminController extends Controller
+{
+    public function __construct(
+        private readonly RegistrationCompletionService $registration,
+        private readonly CertificateService $certificates,
+        private readonly PrivateFileService $privateFiles,
+        private readonly AuditLogService $audit
+    ) {}
+
+    public function membersIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('members.view_all'), 403);
+
+        $members = Member::with(['category', 'user', 'activeCertificate', 'activeIdCard'])
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->when($request->query('q'), fn ($q, $t) => $q->where(fn ($sq) => $sq->where('registration_number', 'like', "%{$t}%")->orWhere('display_name', 'like', "%{$t}%")))
+            ->latest('registered_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.members.index', [
+            'members' => $members,
+            'statuses' => MembershipStatus::cases(),
+        ]);
+    }
+
+    public function changeMemberStatus(Request $request, Member $member): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:active,suspended,revoked,archived'],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+            'resolution_reference' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        try {
+            $this->registration->changeMembershipStatus(
+                $member,
+                MembershipStatus::from($validated['status']),
+                $request->user(),
+                $validated['reason'],
+                $validated['resolution_reference'] ?? null
+            );
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Membership status updated for {$member->registration_number}.");
+    }
+
+    public function directoryIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('directory.approve'), 403);
+
+        return view('admin.directory.index', [
+            'listings' => DirectoryListing::with(['member.category'])->latest()->paginate(15),
+        ]);
+    }
+
+    public function moderateDirectory(Request $request, DirectoryListing $listing): RedirectResponse
+    {
+        abort_unless($request->user()->can('directory.approve'), 403);
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:approve,reject'],
+            'is_featured' => ['nullable', 'boolean'],
+            'rejection_reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if ($validated['action'] === 'approve') {
+            $listing->update([
+                'approval_status' => 'approved',
+                'approved_by' => $request->user()->id,
+                'approved_at' => now(),
+                'is_featured' => $request->boolean('is_featured'),
+                'rejection_reason' => null,
+            ]);
+        } else {
+            $listing->update([
+                'approval_status' => 'rejected',
+                'is_featured' => false,
+                'rejection_reason' => $validated['rejection_reason'] ?? 'Listing requires review.',
+            ]);
+        }
+
+        $this->audit->log('directory.moderated', $listing, null, $validated, $request->user());
+
+        return back()->with('success', 'Directory listing moderation saved.');
+    }
+
+    public function certificatesIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('certificates.issue') || $request->user()->can('certificates.approve_templates'), 403);
+
+        return view('admin.certificates.index', [
+            'templates' => DocumentTemplate::orderBy('type')->get(),
+            'signatories' => AuthorizedSignatory::orderBy('sort_order')->get(),
+            'certificates' => MembershipCertificate::with(['member.category'])->latest('issued_at')->paginate(15),
+            'activeMembers' => Member::where('status', MembershipStatus::Active->value)->orderBy('display_name')->get(),
+            'canIssueProduction' => $this->certificates->canIssueProductionDocuments(),
+        ]);
+    }
+
+    public function approveTemplate(Request $request, DocumentTemplate $template): RedirectResponse
+    {
+        abort_unless($request->user()->can('certificates.approve_templates'), 403);
+
+        $template->update([
+            'is_approved' => true,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        $this->audit->log('document_template.approved', $template, null, ['type' => $template->type], $request->user());
+
+        return back()->with('success', "Template [{$template->name}] marked as officially approved.");
+    }
+
+    public function storeSignatory(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('certificates.approve_templates'), 403);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'title' => ['required', 'string', 'max:150'],
+            'signature' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'is_approved' => ['nullable', 'boolean'],
+        ]);
+
+        $sigPath = null;
+        if ($request->hasFile('signature')) {
+            $stored = $this->privateFiles->store($request->file('signature'), 'signatories', ['image/png', 'image/jpeg'], 2048);
+            $sigPath = $stored['path'];
+        }
+
+        $approved = $request->boolean('is_approved');
+        $sig = AuthorizedSignatory::create([
+            'name' => $validated['name'],
+            'title' => $validated['title'],
+            'signature_path' => $sigPath,
+            'is_approved' => $approved,
+            'approved_by' => $approved ? $request->user()->id : null,
+            'approved_at' => $approved ? now() : null,
+            'is_active' => true,
+        ]);
+
+        $this->audit->log('signatory.created', $sig, null, ['name' => $sig->name, 'approved' => $approved], $request->user());
+
+        return back()->with('success', 'Authorized signatory saved in private storage.');
+    }
+
+    public function issueDocuments(Request $request, Member $member): RedirectResponse
+    {
+        abort_unless($request->user()->can('certificates.issue'), 403);
+
+        $reissue = $request->boolean('reissue');
+
+        try {
+            $this->certificates->issueCertificate($member, $request->user(), $reissue);
+            $this->certificates->issueIdCard($member, $request->user(), $reissue);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Certificate and ID Card issued for {$member->registration_number}.");
+    }
+
+    public function revokeCertificate(Request $request, MembershipCertificate $certificate): RedirectResponse
+    {
+        $validated = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+
+        try {
+            $this->certificates->revokeCertificate($certificate, $request->user(), $validated['reason']);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Certificate {$certificate->certificate_number} revoked.");
+    }
+}

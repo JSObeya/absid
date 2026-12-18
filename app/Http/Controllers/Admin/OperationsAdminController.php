@@ -1,0 +1,482 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Exceptions\WorkflowException;
+use App\Http\Controllers\Controller;
+use App\Models\Announcement;
+use App\Models\AuditLog;
+use App\Models\ContactEnquiry;
+use App\Models\EventRegistration;
+use App\Models\ExecutiveAppointment;
+use App\Models\Faq;
+use App\Models\Page;
+use App\Models\Partner;
+use App\Models\Post;
+use App\Models\ResourceCategory;
+use App\Models\SystemSetting;
+use App\Models\TechnicalResource;
+use App\Models\TrainingProgramme;
+use App\Models\User;
+use App\Models\WelfareCase;
+use App\Services\Operations\WelfareService;
+use App\Services\Security\AuditLogService;
+use App\Services\Security\HtmlSanitizerService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class OperationsAdminController extends Controller
+{
+    public function __construct(
+        private readonly WelfareService $welfareService,
+        private readonly HtmlSanitizerService $sanitizer,
+        private readonly AuditLogService $audit
+    ) {}
+
+    // --- TRAINING & EVENTS ---
+    public function trainingIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('training.manage'), 403);
+
+        return view('admin.operations.training', [
+            'programmes' => TrainingProgramme::withCount('registrations')->latest('starts_at')->paginate(12),
+        ]);
+    }
+
+    public function storeTraining(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('training.manage'), 403);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'type' => ['required', 'string', 'max:50'],
+            'summary' => ['nullable', 'string', 'max:500'],
+            'description' => ['nullable', 'string'],
+            'instructor_name' => ['nullable', 'string', 'max:150'],
+            'venue' => ['nullable', 'string', 'max:255'],
+            'is_online' => ['nullable', 'boolean'],
+            'starts_at' => ['required', 'date'],
+            'capacity' => ['nullable', 'integer', 'min:1'],
+            'is_paid' => ['nullable', 'boolean'],
+            'fee_ngn' => ['nullable', 'numeric', 'min:0'],
+            'members_only' => ['nullable', 'boolean'],
+            'status' => ['required', 'in:draft,published,completed,cancelled'],
+        ]);
+
+        $prog = TrainingProgramme::create([
+            'title' => $validated['title'],
+            'slug' => Str::slug($validated['title']).'-'.strtolower(Str::random(4)),
+            'type' => $validated['type'],
+            'summary' => $validated['summary'] ?? null,
+            'description' => $this->sanitizer->sanitize($validated['description'] ?? ''),
+            'instructor_name' => $validated['instructor_name'] ?? null,
+            'venue' => $validated['venue'] ?? null,
+            'is_online' => $request->boolean('is_online'),
+            'starts_at' => $validated['starts_at'],
+            'capacity' => $validated['capacity'] ?? null,
+            'is_paid' => $request->boolean('is_paid'),
+            'fee_kobo' => $request->boolean('is_paid') ? (int) round(((float) ($validated['fee_ngn'] ?? 0)) * 100) : 0,
+            'members_only' => $request->boolean('members_only'),
+            'status' => $validated['status'],
+            'created_by' => $request->user()->id,
+        ]);
+
+        $this->audit->log('training.created', $prog, null, ['title' => $prog->title], $request->user());
+
+        return back()->with('success', "Training programme [{$prog->title}] created.");
+    }
+
+    public function trainingRegistrations(Request $request, TrainingProgramme $programme): View
+    {
+        abort_unless($request->user()->can('training.manage'), 403);
+
+        return view('admin.operations.training-registrations', [
+            'programme' => $programme,
+            'registrations' => $programme->registrations()->latest()->get(),
+        ]);
+    }
+
+    public function markAttendance(Request $request, EventRegistration $registration): RedirectResponse
+    {
+        abort_unless($request->user()->can('training.manage'), 403);
+
+        $registration->update([
+            'status' => 'attended',
+            'attendance_marked_at' => now(),
+            'attendance_marked_by' => $request->user()->id,
+            'certificate_number' => $registration->certificate_number ?: 'ABSID-TRN-'.now()->format('Y').'-'.strtoupper(Str::random(6)),
+            'certificate_issued_at' => $registration->certificate_issued_at ?: now(),
+        ]);
+
+        return back()->with('success', "Attendance confirmed and participation certificate enabled for {$registration->participant_name}.");
+    }
+
+    public function exportTrainingAttendanceCsv(Request $request, TrainingProgramme $programme): StreamedResponse
+    {
+        abort_unless($request->user()->can('training.manage'), 403);
+        $regs = $programme->registrations()->orderBy('participant_name')->get();
+
+        return response()->streamDownload(function () use ($regs) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Name', 'Email', 'Phone', 'Status', 'Attended At', 'Participation Cert No.']);
+            foreach ($regs as $r) {
+                fputcsv($out, [$r->participant_name, $r->participant_email, $r->participant_phone, $r->status, $r->attendance_marked_at?->toIso8601String(), $r->certificate_number]);
+            }
+            fclose($out);
+        }, 'training-'.$programme->slug.'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    // --- TECHNICAL RESOURCES ---
+    public function resourcesIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('resources.manage'), 403);
+
+        return view('admin.operations.resources', [
+            'resources' => TechnicalResource::with('category')->latest()->paginate(15),
+            'categories' => ResourceCategory::orderBy('sort_order')->get(),
+        ]);
+    }
+
+    public function storeResource(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('resources.manage'), 403);
+
+        $validated = $request->validate([
+            'resource_category_id' => ['required', 'integer', 'exists:resource_categories,id'],
+            'title' => ['required', 'string', 'max:200'],
+            'resource_type' => ['required', 'in:article,pdf,link,video'],
+            'summary' => ['nullable', 'string', 'max:500'],
+            'body' => ['nullable', 'string'],
+            'external_url' => ['nullable', 'url', 'max:500'],
+            'access_level' => ['required', 'in:public,members_only'],
+            'source_attribution' => ['nullable', 'string', 'max:200'],
+            'author_name' => ['nullable', 'string', 'max:150'],
+            'is_safety_critical' => ['nullable', 'boolean'],
+        ]);
+
+        $safetyCritical = $request->boolean('is_safety_critical');
+        $canAutoApprove = ! $safetyCritical || $request->user()->can('resources.approve_safety');
+
+        TechnicalResource::create([
+            ...collect($validated)->except('is_safety_critical')->all(),
+            'slug' => Str::slug($validated['title']).'-'.strtolower(Str::random(4)),
+            'body' => $this->sanitizer->sanitize($validated['body'] ?? ''),
+            'is_safety_critical' => $safetyCritical,
+            'review_status' => $canAutoApprove ? 'approved' : 'pending_review',
+            'reviewed_by' => $canAutoApprove ? $request->user()->id : null,
+            'reviewed_at' => $canAutoApprove ? now() : null,
+            'published_at' => $canAutoApprove ? now() : null,
+            'created_by' => $request->user()->id,
+        ]);
+
+        return back()->with('success', $canAutoApprove ? 'Technical resource published.' : 'Safety-critical resource queued for authorized technical review.');
+    }
+
+    // --- PARTNERSHIPS ---
+    public function partnersIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('partners.manage') || $request->user()->can('partners.approve_public'), 403);
+
+        return view('admin.operations.partners', [
+            'partners' => Partner::latest()->paginate(15),
+        ]);
+    }
+
+    public function storePartner(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('partners.manage'), 403);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:180'],
+            'category' => ['required', 'string', 'max:50'],
+            'description' => ['nullable', 'string', 'max:1500'],
+            'contact_person' => ['nullable', 'string', 'max:150'],
+            'contact_email' => ['nullable', 'email', 'max:150'],
+            'website_url' => ['nullable', 'url', 'max:255'],
+        ]);
+
+        Partner::create([
+            ...$validated,
+            'slug' => Str::slug($validated['name']).'-'.strtolower(Str::random(4)),
+            'approval_status' => 'draft',
+            'is_public' => false,
+        ]);
+
+        return back()->with('success', 'Stakeholder partner saved as draft (requires approval before public display).');
+    }
+
+    public function approvePartner(Request $request, Partner $partner): RedirectResponse
+    {
+        abort_unless($request->user()->can('partners.approve_public'), 403);
+
+        $partner->update([
+            'approval_status' => 'approved',
+            'is_public' => true,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        $this->audit->log('partner.approved_public', $partner, null, ['name' => $partner->name], $request->user());
+
+        return back()->with('success', "Partner [{$partner->name}] approved for public display.");
+    }
+
+    // --- CONFIDENTIAL WELFARE ---
+    public function welfareIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('welfare.view_cases') || $request->user()->can('welfare.authorize_disbursement'), 403);
+
+        return view('admin.operations.welfare', [
+            'cases' => WelfareCase::with(['member.category', 'approver', 'disburser'])->latest()->paginate(15),
+        ]);
+    }
+
+    public function reviewWelfare(Request $request, WelfareCase $case): RedirectResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['required', 'in:under_review,approved,rejected'],
+            'approved_amount_ngn' => ['nullable', 'numeric', 'min:0'],
+            'internal_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $this->welfareService->reviewCase(
+                $case,
+                $request->user(),
+                $validated['decision'],
+                isset($validated['approved_amount_ngn']) ? (int) round(((float) $validated['approved_amount_ngn']) * 100) : null,
+                $validated['internal_notes'] ?? null
+            );
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Welfare case {$case->reference} updated.");
+    }
+
+    public function disburseWelfare(Request $request, WelfareCase $case): RedirectResponse
+    {
+        $validated = $request->validate(['disbursement_reference' => ['required', 'string', 'max:120']]);
+
+        try {
+            $this->welfareService->authorizeDisbursement($case, $request->user(), $validated['disbursement_reference']);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Welfare disbursement recorded for {$case->reference}.");
+    }
+
+    // --- CMS, NEWS, FAQs & ENQUIRIES ---
+    public function cmsIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        return view('admin.operations.cms', [
+            'pages' => Page::latest()->get(),
+            'posts' => Post::latest()->limit(20)->get(),
+            'faqs' => Faq::orderBy('sort_order')->get(),
+            'enquiries' => ContactEnquiry::latest()->limit(20)->get(),
+            'announcements' => Announcement::latest()->limit(10)->get(),
+        ]);
+    }
+
+    public function storePost(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'category' => ['required', 'string', 'max:50'],
+            'excerpt' => ['nullable', 'string', 'max:500'],
+            'body' => ['required', 'string'],
+            'status' => ['required', 'in:draft,pending_review,published'],
+        ]);
+
+        $status = ($validated['status'] === 'published' && ! $request->user()->can('cms.publish')) ? 'pending_review' : $validated['status'];
+
+        $post = Post::create([
+            'title' => $validated['title'],
+            'slug' => Str::slug($validated['title']).'-'.strtolower(Str::random(4)),
+            'category' => $validated['category'],
+            'excerpt' => $validated['excerpt'] ?? null,
+            'body' => $this->sanitizer->sanitize($validated['body']),
+            'status' => $status,
+            'published_at' => $status === 'published' ? now() : null,
+            'author_id' => $request->user()->id,
+            'approved_by' => $status === 'published' ? $request->user()->id : null,
+        ]);
+
+        $this->audit->log('cms.post_created', $post, null, ['status' => $status], $request->user());
+
+        return back()->with('success', "Article [{$post->title}] saved ({$status}).");
+    }
+
+    public function storePage(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'slug' => ['nullable', 'string', 'max:180'],
+            'excerpt' => ['nullable', 'string', 'max:400'],
+            'body' => ['required', 'string'],
+            'status' => ['required', 'in:draft,pending_approval,published'],
+        ]);
+
+        $status = ($validated['status'] === 'published' && ! $request->user()->can('cms.publish')) ? 'pending_approval' : $validated['status'];
+        $slug = Str::slug($validated['slug'] ?: $validated['title']);
+
+        $page = Page::updateOrCreate(
+            ['slug' => $slug],
+            [
+                'title' => $validated['title'],
+                'excerpt' => $validated['excerpt'] ?? null,
+                'body' => $this->sanitizer->sanitize($validated['body']),
+                'status' => $status,
+                'published_at' => $status === 'published' ? now() : null,
+                'created_by' => $request->user()->id,
+                'approved_by' => $status === 'published' ? $request->user()->id : null,
+            ]
+        );
+
+        $this->audit->log('cms.page_saved', $page, null, ['slug' => $page->slug, 'status' => $status], $request->user());
+
+        return back()->with('success', "CMS page [{$page->title}] saved.");
+    }
+
+    public function storeAnnouncement(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'body' => ['required', 'string', 'max:2000'],
+        ]);
+
+        Announcement::create([
+            'title' => $validated['title'],
+            'body' => $validated['body'],
+            'is_published' => true,
+            'published_at' => now(),
+            'created_by' => $request->user()->id,
+        ]);
+
+        return back()->with('success', 'Member portal announcement published.');
+    }
+
+    // --- USERS, ROLES & EXECUTIVE APPOINTMENTS ---
+    public function usersIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        return view('admin.governance.users', [
+            'users' => User::with(['roles', 'executiveAppointments'])->orderBy('name')->paginate(20),
+            'roles' => Role::orderBy('name')->get(),
+            'appointments' => ExecutiveAppointment::with('user')->latest()->get(),
+        ]);
+    }
+
+    public function syncUserRoles(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        $validated = $request->validate([
+            'roles' => ['nullable', 'array'],
+            'roles.*' => ['string', 'exists:roles,name'],
+        ]);
+
+        $old = $user->getRoleNames()->all();
+        $user->syncRoles($validated['roles'] ?? []);
+
+        $this->audit->log('security.user_roles_updated', $user, ['roles' => $old], ['roles' => $validated['roles'] ?? []], $request->user());
+
+        return back()->with('success', "Roles updated for {$user->name}.");
+    }
+
+    public function storeExecutiveAppointment(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        $validated = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'title' => ['required', 'string', 'max:120'],
+            'appointed_at' => ['required', 'date'],
+            'can_endorse' => ['nullable', 'boolean'],
+        ]);
+
+        $appt = ExecutiveAppointment::create([
+            'user_id' => $validated['user_id'],
+            'title' => $validated['title'],
+            'appointed_at' => $validated['appointed_at'],
+            'can_endorse' => $request->boolean('can_endorse', true),
+            'is_active' => true,
+            'created_by' => $request->user()->id,
+        ]);
+
+        $this->audit->log('governance.executive_appointed', $appt, null, $validated, $request->user());
+
+        return back()->with('success', 'Active Executive Council appointment recorded.');
+    }
+
+    // --- SYSTEM SETTINGS ---
+    public function settingsIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('settings.manage'), 403);
+
+        return view('admin.governance.settings', [
+            'settings' => SystemSetting::orderBy('group')->orderBy('key')->get()->keyBy('key'),
+        ]);
+    }
+
+    public function updateSettings(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('settings.manage'), 403);
+
+        $fields = [
+            'hero_headline' => ['branding', 'string', true],
+            'brand_primary_color' => ['branding', 'string', true],
+            'brand_secondary_color' => ['branding', 'string', true],
+            'brand_accent_color' => ['branding', 'string', true],
+            'contact_address' => ['contact', 'string', true],
+            'contact_email' => ['contact', 'string', true],
+            'contact_phone' => ['contact', 'string', true],
+            'contact_hours' => ['contact', 'string', true],
+            'contact_approved' => ['contact', 'boolean', true],
+            'reg_number_format' => ['governance', 'string', false],
+            'electronic_endorsement_approved' => ['governance', 'boolean', false],
+            'welfare_enabled' => ['governance', 'boolean', true],
+            'bank_name' => ['governance', 'string', false],
+            'bank_account_name' => ['governance', 'string', false],
+            'bank_account_number' => ['governance', 'string', false],
+            'bank_instructions' => ['governance', 'string', false],
+        ];
+
+        foreach ($fields as $key => [$group, $type, $isPublic]) {
+            $val = $type === 'boolean' ? $request->boolean($key) : (string) $request->input($key, '');
+            SystemSetting::setValue($key, $val, $group, $type, $isPublic, $request->user()->id);
+        }
+
+        $this->audit->log('settings.updated', null, null, ['updated_by' => $request->user()->id], $request->user());
+
+        return back()->with('success', 'System settings updated.');
+    }
+
+    // --- IMMUTABLE AUDIT LOGS ---
+    public function auditIndex(Request $request): View
+    {
+        abort_unless($request->user()->can('audit_logs.view'), 403);
+
+        return view('admin.governance.audit', [
+            'logs' => AuditLog::with('actor')
+                ->when($request->query('event'), fn ($q, $e) => $q->where('event', 'like', "%{$e}%"))
+                ->latest('created_at')
+                ->paginate(25)
+                ->withQueryString(),
+        ]);
+    }
+}

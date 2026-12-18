@@ -1,0 +1,366 @@
+<?php
+
+namespace App\Services\Document;
+
+use App\Enums\MembershipStatus;
+use App\Exceptions\WorkflowException;
+use App\Models\AuthorizedSignatory;
+use App\Models\DocumentTemplate;
+use App\Models\Member;
+use App\Models\MembershipCertificate;
+use App\Models\MembershipIdCard;
+use App\Models\SystemSetting;
+use App\Models\User;
+use App\Services\Security\AuditLogService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+class CertificateService
+{
+    public function __construct(
+        private readonly AuditLogService $audit
+    ) {}
+
+    public function canIssueProductionDocuments(): bool
+    {
+        $hasApprovedCertTpl = DocumentTemplate::where('type', 'certificate')
+            ->where('is_approved', true)
+            ->where('is_active', true)
+            ->exists();
+
+        $hasApprovedSignatory = AuthorizedSignatory::where('is_approved', true)
+            ->where('is_active', true)
+            ->exists();
+
+        return $hasApprovedCertTpl && $hasApprovedSignatory;
+    }
+
+    public function issueCertificate(Member $member, ?User $issuer = null, bool $isReissue = false): MembershipCertificate
+    {
+        if ($member->status !== MembershipStatus::Active) {
+            throw new WorkflowException('Certificates can only be issued to active ABSID members.');
+        }
+
+        $template = DocumentTemplate::where('type', 'certificate')
+            ->where('is_approved', true)
+            ->where('is_active', true)
+            ->latest('version')
+            ->first();
+
+        if (! $template) {
+            throw new WorkflowException('Production certificate issuance is locked until an approved certificate template is configured.');
+        }
+
+        $signatories = AuthorizedSignatory::where('is_approved', true)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        if ($signatories->isEmpty()) {
+            throw new WorkflowException('Production certificate issuance is locked until at least one approved authorized signatory is configured.');
+        }
+
+        return DB::transaction(function () use ($member, $template, $signatories, $issuer, $isReissue) {
+            $member->loadMissing(['category', 'user']);
+
+            $lastVersion = (int) $member->certificates()->max('version');
+            if ($lastVersion > 0 && ! $isReissue) {
+                $active = $member->activeCertificate()->first();
+                if ($active) {
+                    return $active;
+                }
+            }
+
+            if ($isReissue) {
+                $member->certificates()->where('status', 'active')->update(['status' => 'superseded']);
+            }
+
+            $version = $lastVersion + 1;
+            $certNumber = 'ABSID-CERT-'.now()->format('Y').'-'.strtoupper(Str::random(6)).'-V'.$version;
+            $token = bin2hex(random_bytes(32));
+
+            $certificate = MembershipCertificate::create([
+                'member_id' => $member->id,
+                'certificate_number' => $certNumber,
+                'verification_token' => $token,
+                'version' => $version,
+                'template_id' => $template->id,
+                'status' => 'active',
+                'issued_at' => now(),
+                'issued_by' => $issuer?->id,
+                'snapshot' => [
+                    'display_name' => $member->display_name,
+                    'category_name' => $member->category->name,
+                    'registration_number' => $member->registration_number,
+                    'signatories' => $signatories->map(fn ($s) => [
+                        'id' => $s->id,
+                        'name' => $s->name,
+                        'title' => $s->title,
+                        'signature_path' => $s->signature_path,
+                        'seal_path' => $s->seal_path,
+                    ])->all(),
+                ],
+            ]);
+
+            $this->audit->log($isReissue ? 'certificate.reissued' : 'certificate.issued', $certificate, null, [
+                'member_id' => $member->id,
+                'certificate_number' => $certNumber,
+                'version' => $version,
+            ], $issuer);
+
+            return $certificate;
+        });
+    }
+
+    public function revokeCertificate(MembershipCertificate $certificate, User $officer, string $reason): MembershipCertificate
+    {
+        if (! $officer->can('certificates.revoke')) {
+            throw new WorkflowException('You are not authorized to revoke membership certificates.');
+        }
+
+        $certificate->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+            'revoked_by' => $officer->id,
+            'revocation_reason' => $reason,
+        ]);
+
+        $this->audit->log('certificate.revoked', $certificate, ['status' => 'active'], [
+            'status' => 'revoked',
+            'reason' => $reason,
+        ], $officer);
+
+        return $certificate->fresh();
+    }
+
+    public function issueIdCard(Member $member, ?User $issuer = null, bool $isReissue = false): MembershipIdCard
+    {
+        if ($member->status !== MembershipStatus::Active) {
+            throw new WorkflowException('Identification cards can only be issued to active ABSID members.');
+        }
+
+        $type = $member->applicant_type === 'business' ? 'id_card_business' : 'id_card';
+        $template = DocumentTemplate::where('type', $type)
+            ->where('is_approved', true)
+            ->where('is_active', true)
+            ->latest('version')
+            ->first()
+            ?? DocumentTemplate::where('type', 'id_card')
+                ->where('is_approved', true)
+                ->where('is_active', true)
+                ->latest('version')
+                ->first();
+
+        if (! $template) {
+            throw new WorkflowException('ID card issuance is locked until an approved ID card template is configured.');
+        }
+
+        $signatory = AuthorizedSignatory::where('is_approved', true)->where('is_active', true)->orderBy('sort_order')->first();
+        if (! $signatory) {
+            throw new WorkflowException('ID card issuance requires at least one approved authorized signatory.');
+        }
+
+        return DB::transaction(function () use ($member, $template, $signatory, $issuer, $isReissue) {
+            $member->loadMissing(['category', 'application.profile', 'specializations']);
+
+            $lastVersion = (int) $member->idCards()->max('version');
+            if ($lastVersion > 0 && ! $isReissue) {
+                $active = $member->activeIdCard()->first();
+                if ($active) {
+                    return $active;
+                }
+            }
+
+            if ($isReissue) {
+                $member->idCards()->where('status', 'active')->update(['status' => 'superseded']);
+            }
+
+            $version = $lastVersion + 1;
+            $cardNumber = 'ABSID-ID-'.now()->format('Y').'-'.strtoupper(Str::random(6)).'-V'.$version;
+            $token = bin2hex(random_bytes(32));
+
+            $card = MembershipIdCard::create([
+                'member_id' => $member->id,
+                'card_number' => $cardNumber,
+                'verification_token' => $token,
+                'version' => $version,
+                'template_id' => $template->id,
+                'status' => 'active',
+                'issued_at' => now(),
+                'issued_by' => $issuer?->id,
+                'snapshot' => [
+                    'display_name' => $member->display_name,
+                    'applicant_type' => $member->applicant_type,
+                    'category_name' => $member->category->name,
+                    'registration_number' => $member->registration_number,
+                    'specialization' => $member->application?->profile?->specialization_summary
+                        ?: $member->specializations->pluck('name')->take(2)->implode(', '),
+                    'signatory_name' => $signatory->name,
+                    'signatory_title' => $signatory->title,
+                    'signatory_signature_path' => $signatory->signature_path,
+                ],
+            ]);
+
+            $this->audit->log('id_card.issued', $card, null, [
+                'member_id' => $member->id,
+                'card_number' => $cardNumber,
+                'version' => $version,
+            ], $issuer);
+
+            return $card;
+        });
+    }
+
+    public function generateCertificatePdf(MembershipCertificate $certificate)
+    {
+        $certificate->loadMissing(['member.category', 'template']);
+        $verifyUrl = route('verify.token', ['token' => $certificate->verification_token]);
+        $qrSvgDataUri = $this->generateQrDataUri($verifyUrl);
+
+        $signatories = collect($certificate->snapshot['signatories'] ?? [])->map(function ($sig) {
+            $sig['signature_data_uri'] = $this->privateImageToDataUri($sig['signature_path'] ?? null);
+            $sig['seal_data_uri'] = $this->privateImageToDataUri($sig['seal_path'] ?? null);
+
+            return $sig;
+        })->all();
+
+        $pdf = Pdf::loadView('pdf.certificate', [
+            'certificate' => $certificate,
+            'member' => $certificate->member,
+            'qrDataUri' => $qrSvgDataUri,
+            'verifyUrl' => $verifyUrl,
+            'signatories' => $signatories,
+            'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+            'logoDataUri' => $this->publicImageToDataUri(SystemSetting::getValue('brand_logo_path')),
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf;
+    }
+
+    public function generateIdCardPdf(MembershipIdCard $card)
+    {
+        $card->loadMissing(['member.category', 'member.application.profile', 'template']);
+        $verifyUrl = route('verify.token', ['token' => $card->verification_token]);
+        $qrDataUri = $this->generateQrDataUri($verifyUrl);
+
+        // ID-1 dimensions: 85.60mm x 53.98mm -> in points (1 mm = 2.83465 pt): 242.65 x 153.01
+        $pdf = Pdf::loadView('pdf.id-card', [
+            'card' => $card,
+            'member' => $card->member,
+            'qrDataUri' => $qrDataUri,
+            'verifyUrl' => $verifyUrl,
+            'photoDataUri' => $this->privateImageToDataUri($card->member->application?->profile?->photo_path),
+            'signatureDataUri' => $this->privateImageToDataUri($card->snapshot['signatory_signature_path'] ?? null),
+            'logoDataUri' => $this->publicImageToDataUri(SystemSetting::getValue('brand_logo_path')),
+            'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+            'contactApproved' => (bool) SystemSetting::getValue('contact_approved', false),
+            'contactEmail' => SystemSetting::getValue('contact_email', ''),
+            'contactPhone' => SystemSetting::getValue('contact_phone', ''),
+        ])->setPaper([0, 0, 242.65, 153.01], 'portrait');
+
+        return $pdf;
+    }
+
+    public function generateQrDataUri(string $data): string
+    {
+        $options = new QROptions([
+            'outputInterface' => QRMarkupSVG::class,
+            'outputBase64' => true,
+            'eccLevel' => EccLevel::M,
+            'scale' => 4,
+        ]);
+
+        return (new QRCode($options))->render($data);
+    }
+
+    /**
+     * Public verification returning ONLY approved non-PII fields.
+     */
+    public function verifyPublic(string $identifier): ?array
+    {
+        $clean = trim($identifier);
+        if ($clean === '') {
+            return null;
+        }
+
+        // Check by certificate verification token
+        $cert = MembershipCertificate::with(['member.category'])
+            ->where('verification_token', $clean)
+            ->orWhere('certificate_number', $clean)
+            ->first();
+
+        if ($cert && $cert->member) {
+            return $this->formatPublicVerificationPayload($cert->member, $cert);
+        }
+
+        // Check by ID card verification token
+        $card = MembershipIdCard::with(['member.category', 'member.activeCertificate'])
+            ->where('verification_token', $clean)
+            ->orWhere('card_number', $clean)
+            ->first();
+
+        if ($card && $card->member) {
+            return $this->formatPublicVerificationPayload($card->member, $card->member->activeCertificate, $card);
+        }
+
+        // Check by registration number
+        $member = Member::with(['category', 'activeCertificate'])
+            ->where('registration_number', strtoupper($clean))
+            ->first();
+
+        if ($member) {
+            return $this->formatPublicVerificationPayload($member, $member->activeCertificate);
+        }
+
+        return null;
+    }
+
+    private function formatPublicVerificationPayload(Member $member, ?MembershipCertificate $cert = null, ?MembershipIdCard $card = null): array
+    {
+        $certValidity = 'Not Issued';
+        if ($cert) {
+            $certValidity = $cert->isValid() ? 'Valid' : ucfirst($cert->status);
+        }
+
+        return [
+            'display_name' => $member->display_name,
+            'membership_category' => $member->category->name,
+            'registration_number' => $member->registration_number,
+            'membership_status' => $member->status->label(),
+            'membership_status_code' => $member->status->value,
+            'certificate_validity' => $certValidity,
+            'certificate_number' => $cert?->certificate_number,
+            'card_status' => $card ? ucfirst($card->status) : null,
+            'registered_at' => $member->registered_at?->timezone(config('absid.display_timezone', 'Africa/Lagos'))->format('d M Y'),
+            'issued_at' => $cert?->issued_at?->timezone(config('absid.display_timezone', 'Africa/Lagos'))->format('d M Y'),
+        ];
+    }
+
+    private function privateImageToDataUri(?string $path): ?string
+    {
+        if (! $path || ! Storage::disk('private')->exists($path)) {
+            return null;
+        }
+        $bytes = Storage::disk('private')->get($path);
+        $mime = Storage::disk('private')->mimeType($path) ?: 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode($bytes);
+    }
+
+    private function publicImageToDataUri(?string $path): ?string
+    {
+        if (! $path || ! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+        $bytes = Storage::disk('public')->get($path);
+        $mime = Storage::disk('public')->mimeType($path) ?: 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode($bytes);
+    }
+}
