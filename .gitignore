@@ -1,4 +1,7 @@
 *.log
+*.bak
+*-details.txt
+absid.org-details.txt
 .DS_Store
 .env
 .env.backup

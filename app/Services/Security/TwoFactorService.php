@@ -49,6 +49,7 @@ class TwoFactorService
         $options = new QROptions([
             'outputInterface' => QRMarkupSVG::class,
             'outputBase64' => false,
+            'svgAddXmlHeader' => false,
             'eccLevel' => EccLevel::M,
             'scale' => 5,
         ]);

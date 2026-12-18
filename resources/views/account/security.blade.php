@@ -73,7 +73,7 @@
             </form>
         @elseif($pendingSecret)
             <div class="space-y-4">
-                <div class="p-4 rounded-xl bg-white border border-slate-200 inline-block">
+                <div class="p-4 rounded-xl bg-white border border-slate-200 w-56 h-56 [&_svg]:w-full [&_svg]:h-full">
                     {!! $qrSvg !!}
                 </div>
                 <p class="text-xs text-slate-600 dark:text-slate-400">Manual setup key: <code class="font-mono font-bold text-[#14532D] dark:text-emerald-400">{{ $pendingSecret }}</code></p>
