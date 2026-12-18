@@ -11,6 +11,9 @@
                 <p class="text-xs font-mono text-slate-500 mt-2">{{ $activeCertificate->certificate_number }} &bull; Version {{ $activeCertificate->version }}</p>
                 <p class="text-xs text-slate-500 mt-1">Issued: {{ $activeCertificate->issued_at->timezone('Africa/Lagos')->format('d M Y') }}</p>
                 <div class="mt-4 flex flex-wrap gap-2">
+                    <a href="{{ route('member.certificates.preview', $activeCertificate) }}" target="_blank" class="rounded-xl border border-[#14532D] text-[#14532D] dark:text-emerald-400 px-4 py-2 text-sm font-semibold">
+                        Preview PDF
+                    </a>
                     <a href="{{ route('member.certificates.download', $activeCertificate) }}" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white px-4 py-2 text-sm font-semibold">
                         Download Certificate PDF
                     </a>
@@ -32,7 +35,10 @@
                 <p class="text-xs text-slate-500 mt-1">Dimensions: 85.60 mm &times; 53.98 mm (Standard ID-1)</p>
                 <div class="mt-4 flex flex-wrap gap-2">
                     <a href="{{ route('member.id-cards.download', $activeIdCard) }}" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white px-4 py-2 text-sm font-semibold">
-                        Download ID Card PDF
+                        Download ID Card (PDF)
+                    </a>
+                    <a href="{{ route('member.id-cards.image', $activeIdCard) }}" class="rounded-xl border border-[#14532D] text-[#14532D] dark:text-emerald-400 px-4 py-2 text-sm font-semibold">
+                        Download Card Image (SVG)
                     </a>
                     <a href="{{ route('verify.token', $activeIdCard->verification_token) }}" target="_blank" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold">
                         Verify QR Token

@@ -90,6 +90,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/account/security/2fa/confirm', [TwoFactorController::class, 'confirmEnrollment'])->name('two-factor.confirm');
     Route::post('/account/security/2fa/disable', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
     Route::post('/account/security/password', [TwoFactorController::class, 'updatePassword'])->name('account.password.update');
+    Route::post('/account/security/profile', [TwoFactorController::class, 'updateProfile'])->name('account.profile.update');
+    Route::get('/account/security/data-export', [TwoFactorController::class, 'exportPersonalData'])->name('account.data-export');
 });
 
 // ============================================================================
@@ -116,6 +118,7 @@ Route::middleware(['auth', 'verified', '2fa'])->group(function () {
         Route::post('/application/{application}/documents', [MemberPortalController::class, 'uploadDocument'])->name('application.documents.upload');
         Route::delete('/application/{application}/documents/{document}', [MemberPortalController::class, 'deleteDocument'])->name('application.documents.delete');
         Route::post('/application/{application}/submit', [MemberPortalController::class, 'submitApplication'])->name('application.submit');
+        Route::post('/application/{application}/withdraw', [MemberPortalController::class, 'withdrawApplication'])->name('application.withdraw');
 
         Route::get('/invoices', [MemberPortalController::class, 'invoices'])->name('invoices.index');
         Route::get('/receipts/{receipt}/download', [MemberPortalController::class, 'downloadReceipt'])->name('receipts.download');
@@ -129,8 +132,10 @@ Route::middleware(['auth', 'verified', '2fa'])->group(function () {
         // Active Registered Members Only
         Route::middleware('active.member')->group(function () {
             Route::get('/documents', [MemberPortalController::class, 'documents'])->name('documents.index');
+            Route::get('/certificates/{certificate}/preview', [MemberPortalController::class, 'previewCertificate'])->name('certificates.preview');
             Route::get('/certificates/{certificate}/download', [MemberPortalController::class, 'downloadCertificate'])->name('certificates.download');
             Route::get('/id-cards/{card}/download', [MemberPortalController::class, 'downloadIdCard'])->name('id-cards.download');
+            Route::get('/id-cards/{card}/image', [MemberPortalController::class, 'downloadIdCardImage'])->name('id-cards.image');
 
             Route::get('/directory', [MemberPortalController::class, 'editDirectory'])->name('directory.edit');
             Route::post('/directory', [MemberPortalController::class, 'updateDirectory'])->name('directory.update');
@@ -165,6 +170,7 @@ Route::middleware(['auth', 'verified', '2fa', 'permission:admin.access'])
 
         // Applications, Endorsements, Council Decisions & Honorary Conferrals
         Route::get('/applications', [ApplicationAdminController::class, 'index'])->name('applications.index');
+        Route::get('/applications/export.csv', [ApplicationAdminController::class, 'exportCsv'])->name('applications.export.csv');
         Route::get('/applications/{application}', [ApplicationAdminController::class, 'show'])->name('applications.show');
         Route::post('/applications/{application}/issue-form', [ApplicationAdminController::class, 'issueForm'])->name('applications.issue-form');
         Route::post('/applications/{application}/screen', [ApplicationAdminController::class, 'screen'])->name('applications.screen');
@@ -205,10 +211,12 @@ Route::middleware(['auth', 'verified', '2fa', 'permission:admin.access'])
 
         Route::get('/resources', [OperationsAdminController::class, 'resourcesIndex'])->name('resources.index');
         Route::post('/resources', [OperationsAdminController::class, 'storeResource'])->name('resources.store');
+        Route::post('/resources/{resource}/approve', [OperationsAdminController::class, 'approveResource'])->name('resources.approve');
 
         Route::get('/partners', [OperationsAdminController::class, 'partnersIndex'])->name('partners.index');
         Route::post('/partners', [OperationsAdminController::class, 'storePartner'])->name('partners.store');
         Route::post('/partners/{partner}/approve', [OperationsAdminController::class, 'approvePartner'])->name('partners.approve');
+        Route::post('/partners/{partner}/activities', [OperationsAdminController::class, 'storePartnerActivity'])->name('partners.activities.store');
 
         Route::get('/welfare', [OperationsAdminController::class, 'welfareIndex'])->name('welfare.index');
         Route::post('/welfare/{case}/review', [OperationsAdminController::class, 'reviewWelfare'])->name('welfare.review');
@@ -216,13 +224,22 @@ Route::middleware(['auth', 'verified', '2fa', 'permission:admin.access'])
 
         Route::get('/cms', [OperationsAdminController::class, 'cmsIndex'])->name('cms.index');
         Route::post('/cms/posts', [OperationsAdminController::class, 'storePost'])->name('cms.posts.store');
+        Route::post('/cms/posts/{post}/publish', [OperationsAdminController::class, 'publishPost'])->name('cms.posts.publish');
         Route::post('/cms/pages', [OperationsAdminController::class, 'storePage'])->name('cms.pages.store');
+        Route::post('/cms/pages/{page}/publish', [OperationsAdminController::class, 'publishPage'])->name('cms.pages.publish');
+        Route::post('/cms/media', [OperationsAdminController::class, 'storeMedia'])->name('cms.media.store');
+        Route::post('/cms/faqs', [OperationsAdminController::class, 'storeFaq'])->name('cms.faqs.store');
+        Route::post('/cms/faqs/{faq}/toggle', [OperationsAdminController::class, 'toggleFaq'])->name('cms.faqs.toggle');
+        Route::post('/cms/enquiries/{enquiry}/resolve', [OperationsAdminController::class, 'resolveEnquiry'])->name('cms.enquiries.resolve');
+        Route::post('/cms/tickets/{ticket}/reply', [OperationsAdminController::class, 'replySupportTicket'])->name('cms.tickets.reply');
         Route::post('/cms/announcements', [OperationsAdminController::class, 'storeAnnouncement'])->name('cms.announcements.store');
 
         // Users, Roles, Executive Appointments, Settings, Audit Logs
         Route::get('/users', [OperationsAdminController::class, 'usersIndex'])->name('users.index');
         Route::post('/users/{user}/roles', [OperationsAdminController::class, 'syncUserRoles'])->name('users.roles.sync');
+        Route::post('/users/{user}/toggle-active', [OperationsAdminController::class, 'toggleUserActive'])->name('users.toggle-active');
         Route::post('/users/executive-appointments', [OperationsAdminController::class, 'storeExecutiveAppointment'])->name('users.appointments.store');
+        Route::post('/users/executive-appointments/{appointment}/toggle', [OperationsAdminController::class, 'toggleExecutiveAppointment'])->name('users.appointments.toggle');
 
         Route::get('/settings', [OperationsAdminController::class, 'settingsIndex'])->name('settings.index');
         Route::post('/settings', [OperationsAdminController::class, 'updateSettings'])->name('settings.update');

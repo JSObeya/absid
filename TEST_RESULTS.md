@@ -1,53 +1,48 @@
 # Automated Test & QA Results — `absid-membership-portal`
 
-**Execution Date:** 2026-12-18  
+**Execution Date:** 2026-12-18 (Post-Implementation Audit 02 — Post-Remediation)  
 **Environment:** Windows + Laragon, PHP 8.5.6 (Composer platform-locked to Hostinger PHP 8.3.38), Laravel 13.48.0, MySQL 8.4.3 (`absid_portal_testing`)  
-**External Services:** `Mail::fake()`, `Notification::fake()`, `Storage::fake('private')`, Payment Sandbox Mode (zero live financial transactions initiated)
+**External Services:** `Mail::fake()`, `Notification::fake()`, `Http::fake()`, `Storage::fake('private'/'public')`, Payment Sandbox Mode (zero live financial transactions)
 
 ---
 
 ## 1. Automated PHPUnit Test Run (`php artisan test`)
 
-**Result:** **17 passed, 0 failed (150 assertions)** — Duration: `86.20s` — Exit Code: `0`
+**Result:** **24 passed, 0 failed (334 assertions)** — Duration: `107.64s` — Exit Code: `0`
 
 | Suite & Test Case | Status | Duration |
 |---|---|---|
 | `Tests\Unit\ExampleTest` — that true is true | PASS | 0.01s |
-| `Tests\Feature\Auth\AuthenticationTest` — applicant can register and verify email | PASS | 33.55s |
-| `Tests\Feature\Auth\AuthenticationTest` — user can login, reset password, and verify TOTP 2FA (+ QR SVG) | PASS | 1.13s |
-| `Tests\Feature\ExampleTest` — the application returns a successful response | PASS | 0.15s |
-| `Tests\Feature\Finance\PaymentIntegrityTest` — registration fee cannot be created before application approval | PASS | 0.81s |
-| `Tests\Feature\Finance\PaymentIntegrityTest` — amount & currency validation, Paystack HMAC-SHA512 webhook signature, duplicate idempotency, immutable verified payments & financial adjustment | PASS | 1.28s |
-| `Tests\Feature\Membership\ApplicationWorkflowTest` — official fees match schedule (`PRO` ₦2,000, `ASS` ₦3,000, `HON` ₦5,000 + ₦10,000 reg) and honorary self-apply is blocked | PASS | 1.49s |
-| `Tests\Feature\Membership\ApplicationWorkflowTest` — form issuance blocked before fee verification; draft save, malicious `.php` upload rejection, private PDF upload & submission work | PASS | 2.02s |
-| `Tests\Feature\Membership\EndorsementAndApprovalTest` — two distinct active-appointment executive endorsements enforced, duplicate blocked, no auto-approval, material change invalidates endorsements, correction & resubmission, council approval | PASS | 3.20s |
-| `Tests\Feature\Membership\EndorsementAndApprovalTest` — honorary membership requires General Body conferral before registration fee invoicing | PASS | 2.04s |
-| `Tests\Feature\Membership\RegistrationAndDocumentsTest` — sequential unique reg numbers (`ABSID/PRO/YYYY/000001`, `000002`), unapproved template gating, DomPDF A4 Certificate & ID-1 Card PDF + QR generation, public verification (zero PII leakage), revocation & versioned reissuance | PASS | 28.28s |
-| `Tests\Feature\Operations\OperationsAndCmsTest` — CMS publishing sanitizes XSS (`<script>` stripped) and renders publicly | PASS | 1.73s |
-| `Tests\Feature\Operations\OperationsAndCmsTest` — training capacity, automatic waitlist, attendance, distinct participation certificate & CSV exports | PASS | 1.79s |
-| `Tests\Feature\PublicSite\PublicWebsiteSmokeTest` — all 17 public pages & sitemap return HTTP 200 with authoritative ABSID Vision, Mission, 7 Objectives & HTTP security headers | PASS | 2.13s |
-| `Tests\Feature\Security\SecurityAndAccessControlTest` — unauthorized `/admin` access & private document IDOR blocked | PASS | 1.77s |
-| `Tests\Feature\Security\SecurityAndAccessControlTest` — directory requires explicit consent and admin approval, hides immediately on consent withdrawal | PASS | 2.03s |
-| `Tests\Feature\Security\SecurityAndAccessControlTest` — welfare confidentiality, approval vs disbursement separation of duties & immutable `audit_logs` | PASS | 1.62s |
+| `Tests\Feature\Audit\GapClosureVerificationTest` — DEF-01 system settings reflect immediately without stale static cache | PASS | 41.67s |
+| `Tests\Feature\Audit\GapClosureVerificationTest` — DEF-02 Flutterwave callback & signed webhook verification | PASS | 7.62s |
+| `Tests\Feature\Audit\GapClosureVerificationTest` — DEF-05..DEF-13 closed gaps (appointment revocation, CMS media/FAQ/enquiry/tickets, safety resource approval, partner activity, withdrawal, NDPA export, paid training invoice, applications CSV, branded 404) | PASS | 2.73s |
+| `Tests\Feature\Auth\AuthenticationTest` — applicant can register and verify email | PASS | 1.66s |
+| `Tests\Feature\Auth\AuthenticationTest` — user can login, reset password, and verify TOTP 2FA (+ QR SVG) | PASS | 2.66s |
+| `Tests\Feature\ExampleTest` — the application returns a successful response | PASS | 0.20s |
+| `Tests\Feature\Finance\PaymentIntegrityTest` — registration fee cannot be created before application approval | PASS | 1.22s |
+| `Tests\Feature\Finance\PaymentIntegrityTest` — amount/currency validation, Paystack HMAC-SHA512 webhook signature, duplicate idempotency, immutable verified payments & adjustment ledger | PASS | 1.42s |
+| `Tests\Feature\Membership\ApplicationWorkflowTest` — official fees (`PRO` ₦2,000, `ASS` ₦3,000, `HON` ₦5,000 + ₦10,000 reg) & honorary self-apply block | PASS | 0.84s |
+| `Tests\Feature\Membership\ApplicationWorkflowTest` — form issuance blocked before fee verification; draft save, malicious `.php` rejection, private PDF upload & submit | PASS | 1.31s |
+| `Tests\Feature\Membership\EndorsementAndApprovalTest` — two distinct executive endorsements enforced, duplicate blocked, no auto-approval, material-change invalidation, resubmission & council decision | PASS | 2.07s |
+| `Tests\Feature\Membership\EndorsementAndApprovalTest` — honorary membership requires General Body conferral before registration fee | PASS | 1.80s |
+| `Tests\Feature\Membership\FullMembershipJourneysTest` — complete 23-step Professional Membership journey (`PRO`) | PASS | 11.02s |
+| `Tests\Feature\Membership\FullMembershipJourneysTest` — complete 23-step Associate Membership journey (`ASS`) | PASS | 5.72s |
+| `Tests\Feature\Membership\FullMembershipJourneysTest` — complete Honorary Membership journey with General Body conferral (`HON`) | PASS | 1.23s |
+| `Tests\Feature\Membership\RegistrationAndDocumentsTest` — sequential unique reg numbers, template/signatory gating, DomPDF Certificate & ID-1 Card + QR, public verification (zero PII), revocation & reissuance | PASS | 2.89s |
+| `Tests\Feature\Operations\OperationsAndCmsTest` — CMS publishing sanitizes XSS (`<script>`) and renders publicly | PASS | 0.66s |
+| `Tests\Feature\Operations\OperationsAndCmsTest` — training capacity, automatic waitlist, attendance, distinct participation certificate & CSV exports | PASS | 2.62s |
+| `Tests\Feature\PublicSite\PublicWebsiteSmokeTest` — all 17 public pages & sitemap return HTTP 200 with authoritative ABSID content & security headers | PASS | 1.43s |
+| `Tests\Feature\Security\RoleMatrixAuthorizationTest` — all 12 roles individually verified for strict server-side access boundaries & applicant privilege escalation prevention | PASS | 6.21s |
+| `Tests\Feature\Security\SecurityAndAccessControlTest` — unauthorized `/admin` access & private document IDOR blocked | PASS | 0.91s |
+| `Tests\Feature\Security\SecurityAndAccessControlTest` — directory requires consent & admin approval; hides immediately on consent withdrawal | PASS | 0.75s |
+| `Tests\Feature\Security\SecurityAndAccessControlTest` — welfare confidentiality, approval/disbursement separation of duties & immutable `audit_logs` | PASS | 0.73s |
 
 ---
 
-## 2. Defect Found & Fixed During Testing
+## 2. Build, Database & Security Tooling Results
 
-- **Issue:** `chillerlan/php-qrcode` v5.x removed `QRCode::OUTPUT_MARKUP_SVG` / `QRCode::ECC_M` constants in favor of `QRMarkupSVG::class` (`outputInterface`) and `EccLevel::M`.
-- **Fix:** Updated both `App\Services\Document\CertificateService::generateQrDataUri()` and `App\Services\Security\TwoFactorService::getQrCodeSvg()`, added SVG QR assertion to `AuthenticationTest`, and re-ran the full test suite (all 17 tests passed).
-
----
-
-## 3. Build & Dependency Security Checks
-
-- **Frontend Production Build (`npm run build`):** Passed cleanly in `11.56s` (`public/build/manifest.json`, minified CSS `63.53 kB` / `12.78 kB` gzip, JS `607.37 kB` / `172.21 kB` gzip).
-- **Composer Security Audit (`composer audit`):** `No security vulnerability advisories found.`
-- **Hostinger Compatibility Verification (SSH):** Verified `PHP 8.3.38`, `MariaDB 12.3.4`, `Composer 2.9.8`, `Git 2.43.7`, all required PHP extensions present, and locked `composer.json` `config.platform.php = 8.3.38`.
-
----
-
-## 4. Browser Verification Status
-
-- **Automated Chrome Browser QA:** Blocked by local environment configuration (`DevToolsActivePort` not found in default Chrome profile — Chrome remote debugging not enabled on host).
-- **Action Required for Visual Screenshots:** Enable Chrome remote debugging at `chrome://inspect/#remote-debugging` (or preview locally via Laragon at `http://absid-membership-portal.test` / `php artisan serve`) and re-run visual verification to capture desktop/tablet/mobile screenshots prior to production launch.
+- **`npm run build`:** Passed (`14.20s`, `public/build/manifest.json`, `app-DnheiN-W.css` 64.29 kB / 12.86 kB gzip, `app-CovcOBro.js` 607.37 kB / 172.21 kB gzip).
+- **`composer audit --no-interaction`:** `No security vulnerability advisories found.`
+- **`composer validate --no-check-publish`:** `composer.json` valid with pinned caret constraints (`^3.1`, `^6.0`, `^4.4`, `^8.6`); `composer.lock` refreshed cleanly.
+- **`php artisan migrate:status`:** All 12 migrations Ran cleanly on MySQL 8.4.3.
+- **Browser Visual Screenshot Verification:** Host Chrome remote debugging (`DevToolsActivePort`) was unavailable during automated browser invocation; manual UAT visual sign-off or Chrome remote debugging activation (`chrome://inspect/#remote-debugging`) is documented in `UI_UX_AUDIT_REPORT.md` and `PRODUCTION_READINESS_REPORT.md`.

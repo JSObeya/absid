@@ -121,4 +121,75 @@ class TwoFactorController extends Controller
 
         return back()->with('success', 'Password updated successfully.');
     }
+
+    public function updateProfile(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:3', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'email_notifications' => ['nullable', 'boolean'],
+        ]);
+
+        $user = $request->user();
+        $user->update([
+            'name' => trim($validated['name']),
+            'phone' => $validated['phone'] ? trim($validated['phone']) : null,
+            'notification_preferences' => [
+                'email_enabled' => $request->boolean('email_notifications'),
+            ],
+        ]);
+
+        $this->audit->log('account.profile_updated', $user, null, [
+            'email_enabled' => $request->boolean('email_notifications'),
+        ], $user);
+
+        return back()->with('success', 'Account profile and notification preferences updated.');
+    }
+
+    public function exportPersonalData(Request $request)
+    {
+        $user = $request->user()->load([
+            'applications.profile', 'member.category', 'member.directoryListing',
+            'invoices', 'supportTickets',
+        ]);
+
+        $payload = [
+            'exported_at_utc' => now()->toIso8601String(),
+            'notice' => 'Personal data export prepared in support of NDPA 2023 data access rights.',
+            'account' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                'privacy_accepted_at' => $user->privacy_accepted_at?->toIso8601String(),
+                'notification_preferences' => $user->notification_preferences,
+            ],
+            'membership' => $user->member ? [
+                'registration_number' => $user->member->registration_number,
+                'category' => $user->member->category?->name,
+                'status' => $user->member->status->label(),
+                'registered_at' => $user->member->registered_at?->toIso8601String(),
+                'directory_consent' => (bool) $user->member->directoryListing?->consent_given,
+            ] : null,
+            'applications' => $user->applications->map(fn ($a) => [
+                'reference' => $a->reference,
+                'status' => $a->status->label(),
+                'submitted_at' => $a->submitted_at?->toIso8601String(),
+                'profile' => $a->profile?->only(['full_name', 'business_name', 'phone', 'email', 'state', 'lga', 'address', 'occupation', 'specialization_summary']),
+            ])->all(),
+            'invoices' => $user->invoices->map(fn ($i) => [
+                'invoice_number' => $i->invoice_number,
+                'description' => $i->description,
+                'amount_kobo' => $i->amount_kobo,
+                'currency' => $i->currency,
+                'status' => $i->status->label(),
+            ])->all(),
+        ];
+
+        $this->audit->log('privacy.personal_data_exported', $user, null, null, $user);
+
+        return response()->streamDownload(function () use ($payload) {
+            echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        }, 'absid-personal-data-export-'.now()->format('Ymd').'.json', ['Content-Type' => 'application/json']);
+    }
 }

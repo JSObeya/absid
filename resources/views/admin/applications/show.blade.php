@@ -25,6 +25,32 @@
                 <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Address</dt><dd>{{ $application->profile?->address ?: '—' }}</dd></div>
                 <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Qualifications &amp; Experience</dt><dd class="whitespace-pre-line">{{ $application->profile?->qualifications ?: '—' }} {{ $application->profile?->experience_summary ? "\n".$application->profile->experience_summary : '' }}</dd></div>
             </dl>
+
+            @if($application->honoraryNomination)
+                <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 rounded-xl bg-amber-50 dark:bg-amber-950/30 p-4 text-xs">
+                    <p class="font-bold text-amber-900 dark:text-amber-300">Honorary Nomination Citation (by {{ $application->honoraryNomination->nominator?->name }})</p>
+                    <p class="mt-1 text-slate-700 dark:text-slate-300">{{ $application->honoraryNomination->citation }}</p>
+                    <p class="mt-1 text-slate-600 dark:text-slate-400"><strong>Justification:</strong> {{ $application->honoraryNomination->service_justification }}</p>
+                </div>
+            @endif
+        </div>
+
+        {{-- Invoices & Payment Status --}}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+            <h3 class="font-bold text-base mb-3">Application &amp; Registration Fee Ledger</h3>
+            <div class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                @forelse($application->invoices as $inv)
+                    <div class="py-2.5 flex items-center justify-between gap-3">
+                        <div>
+                            <p class="font-bold">{{ $inv->invoice_type->label() }} <span class="font-mono text-slate-500">({{ $inv->invoice_number }})</span></p>
+                            <p class="text-slate-500">Status: <strong class="uppercase">{{ $inv->status->label() }}</strong></p>
+                        </div>
+                        <span class="font-extrabold text-[#14532D] dark:text-emerald-400">{{ $inv->formattedAmount() }}</span>
+                    </div>
+                @empty
+                    <p class="text-slate-500">No invoices generated.</p>
+                @endforelse
+            </div>
         </div>
 
         {{-- Private Supporting Documents --}}

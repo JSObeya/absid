@@ -22,6 +22,31 @@
         </div>
     </div>
 
+    {{-- Finance Filter Bar --}}
+    <form method="GET" action="{{ route('admin.finance.index') }}" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
+        <select name="status" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2">
+            <option value="">All Statuses</option>
+            @foreach(\App\Enums\PaymentStatus::cases() as $ps)
+                <option value="{{ $ps->value }}" @selected(request('status') === $ps->value)>{{ $ps->label() }}</option>
+            @endforeach
+        </select>
+        <select name="provider" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2">
+            <option value="">All Methods</option>
+            @foreach(\App\Enums\PaymentProvider::cases() as $pr)
+                <option value="{{ $pr->value }}" @selected(request('provider') === $pr->value)>{{ $pr->label() }}</option>
+            @endforeach
+        </select>
+        <select name="type" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2">
+            <option value="">All Payment Types</option>
+            @foreach(\App\Enums\InvoiceType::cases() as $it)
+                <option value="{{ $it->value }}" @selected(request('type') === $it->value)>{{ $it->label() }}</option>
+            @endforeach
+        </select>
+        <input type="date" name="from" value="{{ request('from') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2">
+        <input type="date" name="to" value="{{ request('to') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2">
+        <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold py-2 px-3">Filter Ledger</button>
+    </form>
+
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
         <table class="w-full text-left text-sm">
             <thead class="bg-slate-50 dark:bg-slate-950 text-xs uppercase text-slate-500">
@@ -54,6 +79,27 @@
                                     @csrf
                                     <button type="submit" class="rounded-lg bg-emerald-600 text-white px-2.5 py-1 text-xs font-semibold">Verify</button>
                                 </form>
+                                <form method="POST" action="{{ route('admin.finance.payments.reject', $p) }}" class="inline-flex items-center gap-1 mt-1">
+                                    @csrf
+                                    <input type="text" name="reason" required placeholder="Reject reason" class="w-28 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px]">
+                                    <button type="submit" class="rounded-lg bg-rose-600 text-white px-2 py-1 text-[11px] font-semibold">Reject</button>
+                                </form>
+                            @endif
+                            @if($p->status === \App\Enums\PaymentStatus::Verified && auth()->user()->can('finance.create_adjustment'))
+                                <details class="inline-block text-left">
+                                    <summary class="cursor-pointer text-[11px] font-semibold text-amber-600 hover:underline">Adjust</summary>
+                                    <form method="POST" action="{{ route('admin.finance.payments.adjustment', $p) }}" class="mt-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 space-y-1.5 w-52">
+                                        @csrf
+                                        <select name="adjustment_type" class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px]">
+                                            <option value="correction">Correction</option>
+                                            <option value="reversal">Reversal</option>
+                                            <option value="waiver">Waiver</option>
+                                        </select>
+                                        <input type="number" step="0.01" name="amount_ngn" required placeholder="Amount NGN (+/-)" class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px]">
+                                        <input type="text" name="reason" required minlength="10" placeholder="Audit reason (min 10 chars)" class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px]">
+                                        <button type="submit" class="w-full rounded bg-amber-600 text-white py-1 text-[11px] font-semibold">Record Adjustment</button>
+                                    </form>
+                                </details>
                             @endif
                         </td>
                     </tr>

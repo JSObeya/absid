@@ -23,6 +23,7 @@ use App\Models\TechnicalResource;
 use App\Models\TrainingProgramme;
 use App\Services\Analytics\DashboardAnalyticsService;
 use App\Services\Document\CertificateService;
+use App\Services\Finance\InvoiceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -32,7 +33,8 @@ class PublicSiteController extends Controller
 {
     public function __construct(
         private readonly DashboardAnalyticsService $analytics,
-        private readonly CertificateService $certificateService
+        private readonly CertificateService $certificateService,
+        private readonly InvoiceService $invoiceService
     ) {}
 
     public function home(): View
@@ -231,7 +233,7 @@ class PublicSiteController extends Controller
 
         $status = $programme->isFull() ? 'waitlisted' : 'registered';
 
-        EventRegistration::create([
+        $registration = EventRegistration::create([
             'training_programme_id' => $programme->id,
             'user_id' => $request->user()?->id,
             'member_id' => $request->user()?->member?->id,
@@ -240,6 +242,13 @@ class PublicSiteController extends Controller
             'participant_phone' => $validated['participant_phone'] ?? null,
             'status' => $status,
         ]);
+
+        if ($programme->is_paid && $programme->fee_kobo > 0 && $request->user() && $status === 'registered') {
+            $this->invoiceService->createTrainingFeeInvoice($programme, $registration, $request->user());
+
+            return redirect()->route('member.invoices.index')
+                ->with('success', 'Registered for the paid training programme! Please settle your training invoice below.');
+        }
 
         return back()->with('success', $status === 'waitlisted'
             ? 'Capacity has been reached; you have been added to the waiting list.'

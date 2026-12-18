@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '429')
+@section('title', 'Too Many Requests — ABSID')
+@section('heading', 'Too Many Requests')
+@section('message', 'Rate-limiting protection is active on this endpoint. Please wait a moment and try again.')

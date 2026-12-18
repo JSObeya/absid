@@ -3,7 +3,7 @@
 @section('page_title', 'Association Branding, Contact & Governance Settings')
 
 @section('content')
-<form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-4xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-6">
+<form method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data" class="max-w-4xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-6">
     @csrf
     <div>
         <h2 class="font-bold text-base mb-3">Branding &amp; Public Hero</h2>
@@ -11,6 +11,10 @@
             <div class="sm:col-span-2">
                 <label class="block text-xs font-medium mb-1">Homepage Hero Headline</label>
                 <input type="text" name="hero_headline" value="{{ $settings['hero_headline']->value ?? '' }}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2">
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block text-xs font-medium mb-1">Official Association Logo (PNG/JPG/WEBP, max 2MB)</label>
+                <input type="file" name="brand_logo" accept=".png,.jpg,.jpeg,.webp" class="w-full text-xs">
             </div>
             <div>
                 <label class="block text-xs font-medium mb-1">Primary Color (Forest Green)</label>

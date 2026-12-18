@@ -267,6 +267,39 @@ class CertificateService
         return $pdf;
     }
 
+    public function generateIdCardSvg(MembershipIdCard $card): string
+    {
+        $card->loadMissing(['member.category']);
+        $verifyUrl = route('verify.token', ['token' => $card->verification_token]);
+        $qrDataUri = $this->generateQrDataUri($verifyUrl);
+        $name = e($card->snapshot['display_name'] ?? $card->member->display_name);
+        $category = e($card->snapshot['category_name'] ?? $card->member->category->name);
+        $regNo = e($card->snapshot['registration_number'] ?? $card->member->registration_number);
+        $cardNo = e($card->card_number);
+        $issued = e($card->issued_at->timezone(config('absid.display_timezone', 'Africa/Lagos'))->format('d M Y'));
+        $spec = e(\Illuminate\Support\Str::limit((string) ($card->snapshot['specialization'] ?? ''), 44));
+
+        return <<<SVG
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="685" height="432" viewBox="0 0 685 432" role="img" aria-label="ABSID Digital Membership ID Card">
+  <rect width="685" height="432" rx="22" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect width="685" height="92" rx="22" fill="#14532D"/>
+  <rect y="70" width="685" height="22" fill="#14532D"/>
+  <rect y="92" width="685" height="8" fill="#FACC15"/>
+  <text x="34" y="44" fill="#FFFFFF" font-family="sans-serif" font-size="22" font-weight="700">ABSID MEMBERSHIP ID CARD</text>
+  <text x="34" y="72" fill="#BBF7D0" font-family="sans-serif" font-size="13">Association of Benue Solar Installers and Dealers</text>
+  <text x="34" y="156" fill="#0F172A" font-family="sans-serif" font-size="26" font-weight="700">{$name}</text>
+  <text x="34" y="192" fill="#16A34A" font-family="sans-serif" font-size="16" font-weight="700">{$category}</text>
+  <text x="34" y="238" fill="#14532D" font-family="monospace" font-size="20" font-weight="700">{$regNo}</text>
+  <text x="34" y="274" fill="#475569" font-family="sans-serif" font-size="14">{$spec}</text>
+  <text x="34" y="346" fill="#64748B" font-family="sans-serif" font-size="13">Issued: {$issued}  |  Card: {$cardNo}</text>
+  <text x="34" y="378" fill="#64748B" font-family="sans-serif" font-size="12">Verify online at absid.org/verify</text>
+  <image href="{$qrDataUri}" x="510" y="140" width="142" height="142"/>
+  <text x="581" y="304" text-anchor="middle" fill="#475569" font-family="sans-serif" font-size="11">Scan to Verify</text>
+</svg>
+SVG;
+    }
+
     public function generateQrDataUri(string $data): string
     {
         $options = new QROptions([

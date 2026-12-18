@@ -225,6 +225,20 @@ class MemberPortalController extends Controller
             ->with('success', 'Your official ABSID membership application has been submitted for preliminary screening!');
     }
 
+    public function withdrawApplication(Request $request, Application $application): RedirectResponse
+    {
+        abort_unless($request->user()->id === $application->user_id, 403);
+
+        try {
+            $this->workflow->withdrawApplication($application, $request->user(), $request->input('reason'));
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('member.dashboard')
+            ->with('info', "Application {$application->reference} has been withdrawn. Note that verified application fees are non-refundable.");
+    }
+
     public function invoices(Request $request): View
     {
         $invoices = $request->user()->invoices()
@@ -281,6 +295,16 @@ class MemberPortalController extends Controller
             ->download($certificate->certificate_number.'.pdf');
     }
 
+    public function previewCertificate(Request $request, MembershipCertificate $certificate)
+    {
+        $member = $certificate->member;
+        abort_unless($request->user()->id === $member->user_id || $request->user()->can('certificates.issue'), 403);
+        abort_unless($certificate->isValid() || $request->user()->can('certificates.issue'), 403, 'This certificate is no longer active.');
+
+        return $this->certificates->generateCertificatePdf($certificate)
+            ->stream($certificate->certificate_number.'.pdf');
+    }
+
     public function downloadIdCard(Request $request, MembershipIdCard $card)
     {
         $member = $card->member;
@@ -289,6 +313,20 @@ class MemberPortalController extends Controller
 
         return $this->certificates->generateIdCardPdf($card)
             ->download($card->card_number.'.pdf');
+    }
+
+    public function downloadIdCardImage(Request $request, MembershipIdCard $card)
+    {
+        $member = $card->member;
+        abort_unless($request->user()->id === $member->user_id || $request->user()->can('certificates.issue'), 403);
+        abort_unless($card->status === 'active' || $request->user()->can('certificates.issue'), 403);
+
+        $svg = $this->certificates->generateIdCardSvg($card);
+
+        return response($svg, 200, [
+            'Content-Type' => 'image/svg+xml',
+            'Content-Disposition' => 'attachment; filename="'.$card->card_number.'.svg"',
+        ]);
     }
 
     public function editDirectory(Request $request): View

@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '403')
+@section('title', 'Access Denied — ABSID')
+@section('heading', 'Access Restricted')
+@section('message', $exception->getMessage() ?: 'You do not have permission to access this ABSID resource or administrative section.')

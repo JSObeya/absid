@@ -3,6 +3,38 @@
 @section('page_title', 'Account & Security Settings')
 
 @section('content')
+<div class="space-y-6">
+    {{-- Account Profile, Notification Preferences & NDPA Data Access --}}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+            <div>
+                <h2 class="text-lg font-bold">Account Profile &amp; Notification Preferences</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">Keep your contact details accurate and control email notifications.</p>
+            </div>
+            <a href="{{ route('account.data-export') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                Download My Personal Data (NDPA JSON)
+            </a>
+        </div>
+        <form method="POST" action="{{ route('account.profile.update') }}" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            @csrf
+            <div>
+                <label for="prof_name" class="block text-sm font-medium mb-1">Full Name</label>
+                <input id="prof_name" name="name" type="text" value="{{ old('name', $user->name) }}" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">
+            </div>
+            <div>
+                <label for="prof_phone" class="block text-sm font-medium mb-1">Phone Number</label>
+                <input id="prof_phone" name="phone" type="text" value="{{ old('phone', $user->phone) }}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">
+            </div>
+            <div class="flex items-center justify-between gap-3">
+                <label class="flex items-center gap-2 text-xs font-medium">
+                    <input type="checkbox" name="email_notifications" value="1" @checked(($user->notification_preferences['email_enabled'] ?? true) !== false)>
+                    Receive email notifications
+                </label>
+                <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white px-4 py-2 text-sm font-semibold">Save</button>
+            </div>
+        </form>
+    </div>
+
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     {{-- Two-Factor Authentication Card --}}
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
@@ -87,5 +119,6 @@
             </button>
         </form>
     </div>
+</div>
 </div>
 @endsection

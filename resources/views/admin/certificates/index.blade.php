@@ -60,6 +60,33 @@
         </div>
     </div>
 
+    {{-- Issue / Reissue Credentials to Active Member --}}
+    @if($canIssueProduction && auth()->user()->can('certificates.issue') && $activeMembers->isNotEmpty())
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+            <h2 class="font-bold text-base mb-3">Issue or Reissue Membership Certificate &amp; ID Card</h2>
+            <div class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                @foreach($activeMembers->take(15) as $am)
+                    <div class="py-2.5 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="font-semibold">{{ $am->display_name }} <span class="font-mono text-xs text-slate-500">({{ $am->registration_number }})</span></p>
+                        </div>
+                        <div class="flex gap-2">
+                            <form method="POST" action="{{ route('admin.certificates.members.issue', $am) }}">
+                                @csrf
+                                <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1 text-xs font-semibold">Issue</button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.certificates.members.issue', $am) }}">
+                                @csrf
+                                <input type="hidden" name="reissue" value="1">
+                                <button type="submit" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1 text-xs font-semibold">Reissue (New Version)</button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     {{-- Issued Certificates --}}
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
         <h2 class="font-bold text-base mb-4">Issued Membership Certificates</h2>

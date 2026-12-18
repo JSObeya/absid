@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '503')
+@section('title', 'Scheduled Maintenance — ABSID')
+@section('heading', 'Scheduled Portal Maintenance')
+@section('message', 'The ABSID Membership Portal is undergoing a brief update and will be back online momentarily.')

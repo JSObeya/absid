@@ -171,6 +171,9 @@
                                 <a href="{{ route('member.training.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('member.training.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                     <i data-lucide="graduation-cap" class="w-4 h-4"></i> Training &amp; Attendance
                                 </a>
+                                <a href="{{ route('resources.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300">
+                                    <i data-lucide="book-open" class="w-4 h-4"></i> Technical Resources
+                                </a>
                                 <a href="{{ route('member.welfare.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('member.welfare.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                     <i data-lucide="heart-handshake" class="w-4 h-4"></i> Welfare Requests
                                 </a>

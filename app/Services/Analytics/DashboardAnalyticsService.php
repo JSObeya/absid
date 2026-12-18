@@ -42,6 +42,7 @@ class DashboardAnalyticsService
             $paymentQuery->whereHas('invoice.application', fn ($q) => $q->where('membership_category_id', $categoryId));
         }
 
+        $totalApplicants = (clone $appQuery)->distinct('user_id')->count('user_id');
         $totalMembers = (clone $memberQuery)->where('status', MembershipStatus::Active->value)->count();
         $totalApplications = (clone $appQuery)->count();
         $pendingApplications = (clone $appQuery)->whereNotIn('status', [
@@ -70,6 +71,7 @@ class DashboardAnalyticsService
 
         $rejectedApps = (clone $appQuery)->where('status', ApplicationStatus::Rejected->value)->count();
 
+        $outstandingInvoicesCount = Invoice::whereIn('status', [InvoiceStatus::Unpaid->value, InvoiceStatus::PendingVerification->value])->count();
         $outstandingRegFees = Invoice::where('invoice_type', InvoiceType::RegistrationFee->value)
             ->whereIn('status', [InvoiceStatus::Unpaid->value, InvoiceStatus::PendingVerification->value])
             ->count();
@@ -112,6 +114,7 @@ class DashboardAnalyticsService
             ->all();
 
         return [
+            'total_applicants' => $totalApplicants,
             'total_members' => $totalMembers,
             'total_applications' => $totalApplications,
             'pending_applications' => $pendingApplications,
@@ -119,7 +122,9 @@ class DashboardAnalyticsService
             'awaiting_approval' => $awaitingApproval,
             'approved_applications' => $approvedApps,
             'rejected_applications' => $rejectedApps,
+            'outstanding_invoices_count' => $outstandingInvoicesCount,
             'outstanding_registration_fees' => $outstandingRegFees,
+            'registration_revenue_kobo' => (int) ($revenueByType[InvoiceType::RegistrationFee->value]['total_kobo'] ?? 0),
             'verified_payments_count' => $verifiedPaymentsCount,
             'verified_revenue_kobo' => $verifiedRevenueKobo,
             'revenue_by_type' => $revenueByType,

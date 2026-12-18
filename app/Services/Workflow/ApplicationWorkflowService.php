@@ -674,6 +674,26 @@ class ApplicationWorkflowService
         });
     }
 
+    public function withdrawApplication(Application $application, User $actor, ?string $reason = null): Application
+    {
+        if ($application->user_id !== $actor->id && ! $actor->can('applications.screen')) {
+            throw new WorkflowException('You are not authorized to withdraw this application.');
+        }
+
+        return DB::transaction(function () use ($application, $actor, $reason) {
+            $app = Application::lockForUpdate()->findOrFail($application->id);
+            $this->transition($app, ApplicationStatus::Withdrawn, $actor, $reason ?: 'Application withdrawn by applicant.');
+            $this->invalidateEndorsements($app, 'Application withdrawn.', $actor);
+
+            $this->audit->log('application.withdrawn', $app, null, [
+                'reference' => $app->reference,
+                'reason' => $reason ?: 'Withdrawn by applicant',
+            ], $actor);
+
+            return $app->fresh();
+        });
+    }
+
     public function transition(Application $application, ApplicationStatus $target, ?User $actor = null, ?string $reason = null, ?array $metadata = null): Application
     {
         $from = $application->status;

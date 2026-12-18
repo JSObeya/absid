@@ -47,6 +47,14 @@
                             Pay Outstanding Invoice
                         </a>
                     @endif
+                    @if($application->status->canTransitionTo(\App\Enums\ApplicationStatus::Withdrawn))
+                        <form method="POST" action="{{ route('member.application.withdraw', $application) }}" onsubmit="return confirm('Withdraw this application? Note that any paid application fee is non-refundable.');">
+                            @csrf
+                            <button type="submit" class="rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 px-3.5 py-2.5 text-xs font-semibold transition">
+                                Withdraw
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
 

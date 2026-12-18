@@ -13,6 +13,7 @@ use App\Services\Workflow\ApplicationWorkflowService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApplicationAdminController extends Controller
 {
@@ -215,5 +216,30 @@ class ApplicationAdminController extends Controller
         }
 
         return back()->with('success', 'General Body conferral resolution recorded.');
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        abort_unless($request->user()->can('applications.view_all'), 403);
+
+        $apps = Application::with(['user', 'category', 'profile'])->latest()->get();
+
+        return response()->streamDownload(function () use ($apps) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Reference', 'Applicant', 'Email', 'Category', 'Type', 'Status', 'Revision', 'Submitted At']);
+            foreach ($apps as $a) {
+                fputcsv($out, [
+                    $a->reference,
+                    $a->displayName(),
+                    $a->user?->email,
+                    $a->category?->name,
+                    $a->applicant_type,
+                    $a->status->label(),
+                    $a->current_revision,
+                    $a->submitted_at?->toIso8601String(),
+                ]);
+            }
+            fclose($out);
+        }, 'absid-applications-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv']);
     }
 }

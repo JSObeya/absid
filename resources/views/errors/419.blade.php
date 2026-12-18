@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '419')
+@section('title', 'Session Expired — ABSID')
+@section('heading', 'Session Expired')
+@section('message', 'Your security token expired due to inactivity. Please go back, refresh the page, and submit the form again.')

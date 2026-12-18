@@ -50,24 +50,21 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('*', function ($view) {
-            static $sharedBranding = null;
-            if ($sharedBranding === null) {
-                $sharedBranding = [
-                    'org_full_name' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
-                    'org_short_name' => SystemSetting::getValue('org_short_name', 'ABSID'),
-                    'primary_color' => SystemSetting::getValue('brand_primary_color', '#14532D'),
-                    'secondary_color' => SystemSetting::getValue('brand_secondary_color', '#16A34A'),
-                    'accent_color' => SystemSetting::getValue('brand_accent_color', '#FACC15'),
-                    'navy_color' => SystemSetting::getValue('brand_navy_color', '#0F172A'),
-                    'logo_path' => SystemSetting::getValue('brand_logo_path', ''),
-                    'contact_approved' => (bool) SystemSetting::getValue('contact_approved', false),
-                    'contact_address' => SystemSetting::getValue('contact_address', ''),
-                    'contact_email' => SystemSetting::getValue('contact_email', ''),
-                    'contact_phone' => SystemSetting::getValue('contact_phone', ''),
-                    'contact_hours' => SystemSetting::getValue('contact_hours', ''),
-                    'welfare_enabled' => (bool) SystemSetting::getValue('welfare_enabled', false),
-                ];
-            }
+            $sharedBranding = [
+                'org_full_name' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+                'org_short_name' => SystemSetting::getValue('org_short_name', 'ABSID'),
+                'primary_color' => SystemSetting::getValue('brand_primary_color', '#14532D'),
+                'secondary_color' => SystemSetting::getValue('brand_secondary_color', '#16A34A'),
+                'accent_color' => SystemSetting::getValue('brand_accent_color', '#FACC15'),
+                'navy_color' => SystemSetting::getValue('brand_navy_color', '#0F172A'),
+                'logo_path' => SystemSetting::getValue('brand_logo_path', ''),
+                'contact_approved' => (bool) SystemSetting::getValue('contact_approved', false),
+                'contact_address' => SystemSetting::getValue('contact_address', ''),
+                'contact_email' => SystemSetting::getValue('contact_email', ''),
+                'contact_phone' => SystemSetting::getValue('contact_phone', ''),
+                'contact_hours' => SystemSetting::getValue('contact_hours', ''),
+                'welfare_enabled' => (bool) SystemSetting::getValue('welfare_enabled', false),
+            ];
             $view->with('absidBrand', $sharedBranding);
         });
     }

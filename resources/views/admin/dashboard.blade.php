@@ -26,7 +26,12 @@
             </div>
             <button type="submit" class="rounded-xl bg-[#14532D] text-white px-4 py-1.5 text-xs font-semibold">Apply</button>
         </form>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+            @can('applications.view_all')
+                <a href="{{ route('admin.applications.export.csv') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                    Export Applications CSV
+                </a>
+            @endcan
             <a href="{{ route('admin.reports.members.csv') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
                 Export Members CSV
             </a>
@@ -43,17 +48,18 @@
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
             <p class="text-xs font-medium text-slate-500">Active Registered Members</p>
             <p class="text-3xl font-extrabold text-[#14532D] dark:text-emerald-400 mt-1">{{ number_format($stats['total_members']) }}</p>
+            <p class="text-[11px] text-slate-500 mt-1">{{ number_format($stats['total_applicants']) }} total applicants</p>
         </div>
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
             <p class="text-xs font-medium text-slate-500">Pending Applications</p>
             <p class="text-3xl font-extrabold mt-1">{{ number_format($stats['pending_applications']) }}</p>
-            <p class="text-[11px] text-slate-500 mt-1">{{ $stats['awaiting_endorsement'] }} awaiting endorsement &bull; {{ $stats['awaiting_approval'] }} awaiting approval</p>
+            <p class="text-[11px] text-slate-500 mt-1">{{ $stats['awaiting_endorsement'] }} endorsement &bull; {{ $stats['awaiting_approval'] }} council &bull; {{ $stats['approved_applications'] }}/{{ $stats['rejected_applications'] }} appr/rej</p>
         </div>
         @if($canViewFinance)
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
                 <p class="text-xs font-medium text-slate-500">Verified Revenue (NGN)</p>
                 <p class="text-2xl font-extrabold text-[#16A34A] mt-1">₦{{ number_format($stats['verified_revenue_kobo'] / 100, 0) }}</p>
-                <p class="text-[11px] text-slate-500 mt-1">{{ $stats['verified_payments_count'] }} verified payments &bull; {{ $stats['outstanding_registration_fees'] }} unpaid reg fees</p>
+                <p class="text-[11px] text-slate-500 mt-1">Reg rev: ₦{{ number_format($stats['registration_revenue_kobo'] / 100, 0) }} &bull; {{ $stats['outstanding_invoices_count'] }} unpaid inv</p>
             </div>
         @else
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">

@@ -64,13 +64,78 @@
         <h2 class="font-bold text-base mb-4">Recent Contact &amp; Directory Enquiries</h2>
         <div class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
             @forelse($enquiries as $eq)
-                <div class="py-2.5">
-                    <p class="font-bold">{{ $eq->subject }} <span class="font-normal text-slate-500">— {{ $eq->name }} ({{ $eq->email }})</span></p>
-                    <p class="text-slate-600 dark:text-slate-400 mt-0.5">{{ $eq->message }}</p>
+                <div class="py-2.5 flex items-start justify-between gap-3">
+                    <div>
+                        <p class="font-bold">{{ $eq->subject }} <span class="font-normal text-slate-500">— {{ $eq->name }} ({{ $eq->email }})</span></p>
+                        <p class="text-slate-600 dark:text-slate-400 mt-0.5">{{ $eq->message }}</p>
+                    </div>
+                    @if($eq->status !== 'resolved')
+                        <form method="POST" action="{{ route('admin.cms.enquiries.resolve', $eq) }}">
+                            @csrf
+                            <button type="submit" class="rounded-lg bg-emerald-600 text-white px-2.5 py-1 font-semibold">Resolve</button>
+                        </form>
+                    @else
+                        <span class="text-emerald-600 font-semibold">Resolved</span>
+                    @endif
                 </div>
             @empty
                 <p class="text-slate-500">No enquiries received yet.</p>
             @endforelse
+        </div>
+    </div>
+
+    {{-- Media Gallery Upload --}}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+        <h2 class="font-bold text-base mb-4">Upload Media Gallery Item</h2>
+        <form method="POST" action="{{ route('admin.cms.media.store') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
+            @csrf
+            <input type="text" name="title" required placeholder="Photo Title" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+            <input type="text" name="alt_text" required placeholder="Accessible Alt Text (required for WCAG 2.2 AA)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+            <input type="text" name="caption" placeholder="Caption (optional)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+            <input type="file" name="image" required accept=".jpg,.jpeg,.png,.webp" class="w-full text-xs">
+            <div class="flex gap-4">
+                <label class="flex items-center gap-1.5"><input type="checkbox" name="is_illustrative" value="1"> Illustrative image</label>
+                <label class="flex items-center gap-1.5"><input type="checkbox" name="is_published" value="1" checked> Publish immediately</label>
+            </div>
+            <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-4 py-2 text-sm">Upload Media</button>
+        </form>
+    </div>
+
+    {{-- FAQs & Support Tickets --}}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+        <div>
+            <h2 class="font-bold text-base mb-3">Add FAQ</h2>
+            <form method="POST" action="{{ route('admin.cms.faqs.store') }}" class="space-y-2.5 text-xs">
+                @csrf
+                <input type="text" name="category" value="membership" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5">
+                <input type="text" name="question" required placeholder="Question" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5">
+                <textarea name="answer" rows="2" required placeholder="Answer" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"></textarea>
+                <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-4 py-1.5">Save FAQ</button>
+            </form>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+            <h2 class="font-bold text-base mb-3">Member Support Tickets</h2>
+            <div class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                @forelse($tickets as $t)
+                    <div class="py-2.5 space-y-1.5">
+                        <p class="font-bold">{{ $t->subject }} <span class="font-mono text-slate-500">({{ $t->reference }} &bull; {{ $t->status }})</span></p>
+                        <p class="text-slate-600 dark:text-slate-400">{{ $t->message }}</p>
+                        <form method="POST" action="{{ route('admin.cms.tickets.reply', $t) }}" class="flex gap-2">
+                            @csrf
+                            <input type="text" name="admin_reply" value="{{ $t->admin_reply }}" required placeholder="Reply to member..." class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1">
+                            <select name="status" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1">
+                                <option value="resolved">Resolved</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="closed">Closed</option>
+                            </select>
+                            <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1 font-semibold">Reply</button>
+                        </form>
+                    </div>
+                @empty
+                    <p class="text-slate-500">No support tickets submitted.</p>
+                @endforelse
+            </div>
         </div>
     </div>
 </div>

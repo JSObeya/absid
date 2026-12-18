@@ -118,6 +118,39 @@ class PaymentController extends Controller
             return redirect()->route('member.dashboard')->with('success', 'Payment verified on server successfully!');
         }
 
+        if ($provider === 'flutterwave') {
+            $transactionId = (string) $request->query('transaction_id', '');
+            $secret = (string) config('absid.payments.flutterwave.secret_key');
+            if ($transactionId === '' || $secret === '') {
+                return redirect()->route('member.invoices.index')->with('error', 'Missing Flutterwave transaction verification parameters.');
+            }
+
+            $res = Http::withToken($secret)
+                ->timeout(15)
+                ->get(rtrim((string) config('absid.payments.flutterwave.base_url'), '/').'/transactions/'.urlencode($transactionId).'/verify');
+
+            if (! $res->successful() || data_get($res->json(), 'status') !== 'success') {
+                return redirect()->route('member.invoices.index')->with('error', 'Server-side payment verification with Flutterwave failed.');
+            }
+
+            $txRef = (string) data_get($res->json(), 'data.tx_ref', $reference);
+            $amountNgn = (float) data_get($res->json(), 'data.amount', 0);
+
+            try {
+                $this->payments->verifyFromGatewayPayload($txRef, [
+                    'status' => (string) data_get($res->json(), 'data.status'),
+                    'amount_kobo' => (int) round($amountNgn * 100),
+                    'currency' => (string) data_get($res->json(), 'data.currency'),
+                    'provider_reference' => (string) data_get($res->json(), 'data.flw_ref', $transactionId),
+                    'raw' => $res->json(),
+                ], PaymentProvider::Flutterwave, $request->user());
+            } catch (WorkflowException $e) {
+                return redirect()->route('member.invoices.index')->with('error', $e->getMessage());
+            }
+
+            return redirect()->route('member.dashboard')->with('success', 'Flutterwave payment verified on server successfully!');
+        }
+
         return redirect()->route('member.invoices.index')->with('info', 'Payment callback received; awaiting server verification.');
     }
 

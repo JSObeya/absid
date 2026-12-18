@@ -23,9 +23,10 @@
                     <td class="px-5 py-3 text-xs">{{ $l->consent_given ? 'Opted In' : 'Withdrawn' }}</td>
                     <td class="px-5 py-3 text-xs font-semibold uppercase">{{ str_replace('_', ' ', $l->approval_status) }}</td>
                     <td class="px-5 py-3 text-right space-x-2">
-                        <form method="POST" action="{{ route('admin.directory.moderate', $l) }}" class="inline">
+                        <form method="POST" action="{{ route('admin.directory.moderate', $l) }}" class="inline-flex items-center gap-2">
                             @csrf
                             <input type="hidden" name="action" value="approve">
+                            <label class="inline-flex items-center gap-1 text-xs"><input type="checkbox" name="is_featured" value="1" @checked($l->is_featured)> Featured</label>
                             <button type="submit" class="rounded-lg bg-emerald-600 text-white px-3 py-1 text-xs font-semibold">Approve</button>
                         </form>
                         <form method="POST" action="{{ route('admin.directory.moderate', $l) }}" class="inline">

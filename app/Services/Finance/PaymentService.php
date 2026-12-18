@@ -60,6 +60,7 @@ class PaymentService
 
         $sandboxMode = (bool) config('absid.payments.sandbox_mode', true);
         $paystackSecret = (string) config('absid.payments.paystack.secret_key');
+        $flwSecret = (string) config('absid.payments.flutterwave.secret_key');
 
         // Live / real test-key Paystack initialization when non-placeholder secret key is supplied
         if ($provider === PaymentProvider::Paystack && ! $sandboxMode && $paystackSecret !== '' && ! str_contains($paystackSecret, 'placeholder')) {
@@ -86,6 +87,37 @@ class PaymentService
             return [
                 'payment' => $payment,
                 'authorization_url' => (string) data_get($response->json(), 'data.authorization_url'),
+                'sandbox' => false,
+            ];
+        }
+
+        // Live / real test-key Flutterwave initialization when enabled and configured
+        if ($provider === PaymentProvider::Flutterwave && ! $sandboxMode && $flwSecret !== '' && ! str_contains($flwSecret, 'placeholder')) {
+            $response = Http::withToken($flwSecret)
+                ->timeout(15)
+                ->post(rtrim((string) config('absid.payments.flutterwave.base_url'), '/').'/payments', [
+                    'tx_ref' => $payment->reference,
+                    'amount' => $invoice->amount_kobo / 100,
+                    'currency' => $invoice->currency,
+                    'redirect_url' => route('payments.callback', ['provider' => 'flutterwave']),
+                    'customer' => [
+                        'email' => $payer->email,
+                        'name' => $payer->name,
+                    ],
+                    'customizations' => [
+                        'title' => 'ABSID Membership Portal',
+                        'description' => $invoice->description,
+                    ],
+                ]);
+
+            if (! $response->successful() || data_get($response->json(), 'status') !== 'success') {
+                $payment->update(['status' => PaymentStatus::Failed, 'gateway_response' => $response->json()]);
+                throw new WorkflowException('Unable to initialize Flutterwave checkout. Please try again or use bank transfer.');
+            }
+
+            return [
+                'payment' => $payment,
+                'authorization_url' => (string) data_get($response->json(), 'data.link'),
                 'sandbox' => false,
             ];
         }

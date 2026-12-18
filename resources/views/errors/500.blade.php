@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '500')
+@section('title', 'Server Error — ABSID')
+@section('heading', 'Something Went Wrong')
+@section('message', 'An unexpected error occurred while processing your request. The issue has been logged for technical review.')

@@ -10,15 +10,19 @@ use App\Models\ContactEnquiry;
 use App\Models\EventRegistration;
 use App\Models\ExecutiveAppointment;
 use App\Models\Faq;
+use App\Models\MediaItem;
 use App\Models\Page;
 use App\Models\Partner;
+use App\Models\PartnershipActivity;
 use App\Models\Post;
 use App\Models\ResourceCategory;
+use App\Models\SupportTicket;
 use App\Models\SystemSetting;
 use App\Models\TechnicalResource;
 use App\Models\TrainingProgramme;
 use App\Models\User;
 use App\Models\WelfareCase;
+use App\Services\Document\PrivateFileService;
 use App\Services\Operations\WelfareService;
 use App\Services\Security\AuditLogService;
 use App\Services\Security\HtmlSanitizerService;
@@ -34,7 +38,8 @@ class OperationsAdminController extends Controller
     public function __construct(
         private readonly WelfareService $welfareService,
         private readonly HtmlSanitizerService $sanitizer,
-        private readonly AuditLogService $audit
+        private readonly AuditLogService $audit,
+        private readonly PrivateFileService $privateFiles
     ) {}
 
     // --- TRAINING & EVENTS ---
@@ -156,15 +161,22 @@ class OperationsAdminController extends Controller
             'source_attribution' => ['nullable', 'string', 'max:200'],
             'author_name' => ['nullable', 'string', 'max:150'],
             'is_safety_critical' => ['nullable', 'boolean'],
+            'resource_file' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
         ]);
 
         $safetyCritical = $request->boolean('is_safety_critical');
         $canAutoApprove = ! $safetyCritical || $request->user()->can('resources.approve_safety');
+        $filePath = null;
+        if ($request->hasFile('resource_file')) {
+            $disk = $validated['access_level'] === 'members_only' ? 'private' : 'public';
+            $filePath = $request->file('resource_file')->store('technical-resources', $disk);
+        }
 
         TechnicalResource::create([
-            ...collect($validated)->except('is_safety_critical')->all(),
+            ...collect($validated)->except(['is_safety_critical', 'resource_file'])->all(),
             'slug' => Str::slug($validated['title']).'-'.strtolower(Str::random(4)),
             'body' => $this->sanitizer->sanitize($validated['body'] ?? ''),
+            'file_path' => $filePath,
             'is_safety_critical' => $safetyCritical,
             'review_status' => $canAutoApprove ? 'approved' : 'pending_review',
             'reviewed_by' => $canAutoApprove ? $request->user()->id : null,
@@ -176,14 +188,63 @@ class OperationsAdminController extends Controller
         return back()->with('success', $canAutoApprove ? 'Technical resource published.' : 'Safety-critical resource queued for authorized technical review.');
     }
 
+    public function approveResource(Request $request, TechnicalResource $resource): RedirectResponse
+    {
+        abort_unless($request->user()->can('resources.approve_safety'), 403);
+
+        $resource->update([
+            'review_status' => 'approved',
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+            'published_at' => $resource->published_at ?? now(),
+        ]);
+
+        $this->audit->log('resource.safety_approved', $resource, null, ['title' => $resource->title], $request->user());
+
+        return back()->with('success', "Technical resource [{$resource->title}] approved and published.");
+    }
+
     // --- PARTNERSHIPS ---
     public function partnersIndex(Request $request): View
     {
         abort_unless($request->user()->can('partners.manage') || $request->user()->can('partners.approve_public'), 403);
 
         return view('admin.operations.partners', [
-            'partners' => Partner::latest()->paginate(15),
+            'partners' => Partner::with('activities')->latest()->paginate(15),
         ]);
+    }
+
+    public function storePartnerActivity(Request $request, Partner $partner): RedirectResponse
+    {
+        abort_unless($request->user()->can('partners.manage'), 403);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'activity_type' => ['required', 'string', 'max:60'],
+            'activity_date' => ['required', 'date'],
+            'summary' => ['nullable', 'string', 'max:2000'],
+            'memorandum' => ['nullable', 'file', 'mimes:pdf', 'max:5120'],
+        ]);
+
+        $mouPath = null;
+        if ($request->hasFile('memorandum')) {
+            $stored = $this->privateFiles->store($request->file('memorandum'), "partners/{$partner->id}", ['application/pdf'], 5120);
+            $mouPath = $stored['path'];
+        }
+
+        $activity = PartnershipActivity::create([
+            'partner_id' => $partner->id,
+            'title' => $validated['title'],
+            'activity_type' => $validated['activity_type'],
+            'activity_date' => $validated['activity_date'],
+            'summary' => $validated['summary'] ?? null,
+            'memorandum_path' => $mouPath,
+            'recorded_by' => $request->user()->id,
+        ]);
+
+        $this->audit->log('partner.activity_recorded', $activity, null, ['partner_id' => $partner->id, 'title' => $activity->title], $request->user());
+
+        return back()->with('success', "Collaboration activity logged for {$partner->name}.");
     }
 
     public function storePartner(Request $request): RedirectResponse
@@ -280,9 +341,130 @@ class OperationsAdminController extends Controller
             'pages' => Page::latest()->get(),
             'posts' => Post::latest()->limit(20)->get(),
             'faqs' => Faq::orderBy('sort_order')->get(),
+            'mediaItems' => MediaItem::latest()->limit(20)->get(),
             'enquiries' => ContactEnquiry::latest()->limit(20)->get(),
+            'tickets' => SupportTicket::with('user')->latest()->limit(20)->get(),
             'announcements' => Announcement::latest()->limit(10)->get(),
         ]);
+    }
+
+    public function publishPost(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $post->update([
+            'status' => 'published',
+            'published_at' => $post->published_at ?? now(),
+            'approved_by' => $request->user()->id,
+        ]);
+
+        $this->audit->log('cms.post_published', $post, null, ['title' => $post->title], $request->user());
+
+        return back()->with('success', "Article [{$post->title}] published.");
+    }
+
+    public function publishPage(Request $request, Page $page): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $page->update([
+            'status' => 'published',
+            'published_at' => $page->published_at ?? now(),
+            'approved_by' => $request->user()->id,
+        ]);
+
+        $this->audit->log('cms.page_published', $page, null, ['slug' => $page->slug], $request->user());
+
+        return back()->with('success', "Page [{$page->title}] published.");
+    }
+
+    public function storeMedia(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'alt_text' => ['required', 'string', 'max:255'],
+            'caption' => ['nullable', 'string', 'max:500'],
+            'album' => ['nullable', 'string', 'max:100'],
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'is_illustrative' => ['nullable', 'boolean'],
+            'is_published' => ['nullable', 'boolean'],
+        ]);
+
+        $path = $request->file('image')->store('gallery', 'public');
+        $publish = $request->boolean('is_published') && $request->user()->can('cms.publish');
+
+        $item = MediaItem::create([
+            'title' => $validated['title'],
+            'alt_text' => $validated['alt_text'],
+            'caption' => $validated['caption'] ?? null,
+            'album' => $validated['album'] ?? null,
+            'file_path' => $path,
+            'is_illustrative' => $request->boolean('is_illustrative'),
+            'is_published' => $publish,
+            'uploaded_by' => $request->user()->id,
+        ]);
+
+        $this->audit->log('cms.media_uploaded', $item, null, ['title' => $item->title, 'published' => $publish], $request->user());
+
+        return back()->with('success', 'Media item uploaded to gallery.');
+    }
+
+    public function storeFaq(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'category' => ['required', 'string', 'max:60'],
+            'question' => ['required', 'string', 'max:255'],
+            'answer' => ['required', 'string', 'max:2000'],
+        ]);
+
+        Faq::create([
+            ...$validated,
+            'sort_order' => (int) Faq::max('sort_order') + 1,
+            'is_published' => $request->user()->can('cms.publish'),
+        ]);
+
+        return back()->with('success', 'FAQ saved.');
+    }
+
+    public function toggleFaq(Request $request, Faq $faq): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+        $faq->update(['is_published' => ! $faq->is_published]);
+
+        return back()->with('success', 'FAQ visibility updated.');
+    }
+
+    public function resolveEnquiry(Request $request, ContactEnquiry $enquiry): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+        $enquiry->update(['status' => 'resolved']);
+
+        return back()->with('success', 'Enquiry marked as resolved.');
+    }
+
+    public function replySupportTicket(Request $request, SupportTicket $ticket): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage') || $request->user()->can('applications.view_all'), 403);
+
+        $validated = $request->validate([
+            'admin_reply' => ['required', 'string', 'min:5', 'max:3000'],
+            'status' => ['required', 'in:in_progress,resolved,closed'],
+        ]);
+
+        $ticket->update([
+            'admin_reply' => $validated['admin_reply'],
+            'status' => $validated['status'],
+            'replied_by' => $request->user()->id,
+            'replied_at' => now(),
+        ]);
+
+        $this->audit->log('support.ticket_replied', $ticket, null, ['status' => $validated['status']], $request->user());
+
+        return back()->with('success', "Reply saved for support ticket {$ticket->reference}.");
     }
 
     public function storePost(Request $request): RedirectResponse
@@ -423,6 +605,36 @@ class OperationsAdminController extends Controller
         return back()->with('success', 'Active Executive Council appointment recorded.');
     }
 
+    public function toggleExecutiveAppointment(Request $request, ExecutiveAppointment $appointment): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        $nextActive = ! $appointment->is_active;
+        $appointment->update([
+            'is_active' => $nextActive,
+            'ended_at' => $nextActive ? null : now()->toDateString(),
+        ]);
+
+        $this->audit->log('governance.executive_appointment_toggled', $appointment, null, [
+            'is_active' => $nextActive,
+        ], $request->user());
+
+        return back()->with('success', $nextActive ? 'Executive appointment reactivated.' : 'Executive appointment deactivated (endorsement authority revoked).');
+    }
+
+    public function toggleUserActive(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+        if ($user->id === $request->user()->id) {
+            return back()->with('error', 'You cannot deactivate your own account.');
+        }
+
+        $user->update(['is_active' => ! $user->is_active]);
+        $this->audit->log('security.user_status_toggled', $user, null, ['is_active' => $user->is_active], $request->user());
+
+        return back()->with('success', $user->is_active ? "User {$user->name} activated." : "User {$user->name} deactivated.");
+    }
+
     // --- SYSTEM SETTINGS ---
     public function settingsIndex(Request $request): View
     {
@@ -436,6 +648,15 @@ class OperationsAdminController extends Controller
     public function updateSettings(Request $request): RedirectResponse
     {
         abort_unless($request->user()->can('settings.manage'), 403);
+
+        $request->validate([
+            'brand_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+        ]);
+
+        if ($request->hasFile('brand_logo')) {
+            $logoPath = $request->file('brand_logo')->store('branding', 'public');
+            SystemSetting::setValue('brand_logo_path', $logoPath, 'branding', 'string', true, $request->user()->id);
+        }
 
         $fields = [
             'hero_headline' => ['branding', 'string', true],
