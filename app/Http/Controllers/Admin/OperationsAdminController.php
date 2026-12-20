@@ -23,11 +23,13 @@ use App\Models\TrainingProgramme;
 use App\Models\User;
 use App\Models\WelfareCase;
 use App\Services\Document\PrivateFileService;
+use App\Services\Membership\RegistrationCompletionService;
 use App\Services\Operations\WelfareService;
 use App\Services\Security\AuditLogService;
 use App\Services\Security\HtmlSanitizerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
@@ -168,8 +170,13 @@ class OperationsAdminController extends Controller
         $canAutoApprove = ! $safetyCritical || $request->user()->can('resources.approve_safety');
         $filePath = null;
         if ($request->hasFile('resource_file')) {
-            $disk = $validated['access_level'] === 'members_only' ? 'private' : 'public';
-            $filePath = $request->file('resource_file')->store('technical-resources', $disk);
+            try {
+                // Store all technical resource PDFs privately so approval and members-only controls are enforced server-side
+                $stored = $this->privateFiles->store($request->file('resource_file'), 'technical-resources', ['application/pdf'], 10240);
+                $filePath = $stored['path'];
+            } catch (\InvalidArgumentException $e) {
+                return back()->withInput()->with('error', $e->getMessage());
+            }
         }
 
         TechnicalResource::create([
@@ -337,15 +344,83 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('cms.manage'), 403);
 
+        $search = trim((string) $request->query('q', ''));
+        $status = trim((string) $request->query('status', ''));
+
+        $posts = Post::query()
+            ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")->orWhere('category', 'like', "%{$search}%")))
+            ->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->latest()
+            ->paginate(10, ['*'], 'posts_page')
+            ->withQueryString();
+
+        $pages = Page::query()
+            ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")))
+            ->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->latest()
+            ->paginate(10, ['*'], 'pages_page')
+            ->withQueryString();
+
+        $faqs = Faq::query()
+            ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq->where('question', 'like', "%{$search}%")->orWhere('answer', 'like', "%{$search}%")->orWhere('category', 'like', "%{$search}%")))
+            ->when($status === 'published', fn ($q) => $q->where('is_published', true))
+            ->when($status === 'draft', fn ($q) => $q->where('is_published', false))
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->paginate(10, ['*'], 'faqs_page')
+            ->withQueryString();
+
         return view('admin.operations.cms', [
-            'pages' => Page::latest()->get(),
-            'posts' => Post::latest()->limit(20)->get(),
-            'faqs' => Faq::orderBy('sort_order')->get(),
-            'mediaItems' => MediaItem::latest()->limit(20)->get(),
-            'enquiries' => ContactEnquiry::latest()->limit(20)->get(),
-            'tickets' => SupportTicket::with('user')->latest()->limit(20)->get(),
+            'pages' => $pages,
+            'posts' => $posts,
+            'faqs' => $faqs,
+            'mediaItems' => MediaItem::latest()->paginate(12, ['*'], 'media_page')->withQueryString(),
+            'enquiries' => ContactEnquiry::latest()->paginate(10, ['*'], 'enquiries_page')->withQueryString(),
+            'tickets' => SupportTicket::with('user')->latest()->paginate(10, ['*'], 'tickets_page')->withQueryString(),
             'announcements' => Announcement::latest()->limit(10)->get(),
+            'cmsSearch' => $search,
+            'cmsStatus' => $status,
         ]);
+    }
+
+    public function updatePost(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'category' => ['required', 'string', 'max:50'],
+            'excerpt' => ['nullable', 'string', 'max:500'],
+            'body' => ['required', 'string'],
+            'status' => ['required', 'in:draft,pending_review,published,archived'],
+        ]);
+
+        $status = $validated['status'];
+        if (in_array($status, ['published', 'archived'], true) && ! $request->user()->can('cms.publish')) {
+            $status = 'pending_review';
+        }
+
+        $post->update([
+            'title' => trim($validated['title']),
+            'category' => $validated['category'],
+            'excerpt' => $validated['excerpt'] ?? null,
+            'body' => $this->sanitizer->sanitize($validated['body']),
+            'status' => $status,
+            'published_at' => $status === 'published' ? ($post->published_at ?? now()) : $post->published_at,
+            'approved_by' => $status === 'published' ? $request->user()->id : $post->approved_by,
+        ]);
+
+        $this->audit->log('cms.post_updated', $post, null, ['status' => $status], $request->user());
+
+        return back()->with('success', "Article [{$post->title}] updated.");
+    }
+
+    public function previewPost(Request $request, Post $post): View
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+        $post->loadMissing('author');
+
+        return view('public.news-show', ['post' => $post, 'isPreview' => true]);
     }
 
     public function publishPost(Request $request, Post $post): RedirectResponse
@@ -363,6 +438,70 @@ class OperationsAdminController extends Controller
         return back()->with('success', "Article [{$post->title}] published.");
     }
 
+    public function unpublishPost(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $post->update(['status' => 'draft']);
+        $this->audit->log('cms.post_unpublished', $post, null, ['title' => $post->title], $request->user());
+
+        return back()->with('success', "Article [{$post->title}] returned to draft.");
+    }
+
+    public function archivePost(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $post->update(['status' => 'archived']);
+        $this->audit->log('cms.post_archived', $post, null, ['title' => $post->title], $request->user());
+
+        return back()->with('success', "Article [{$post->title}] archived.");
+    }
+
+    public function updatePage(Request $request, Page $page): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'slug' => ['nullable', 'string', 'max:180'],
+            'excerpt' => ['nullable', 'string', 'max:400'],
+            'body' => ['required', 'string'],
+            'status' => ['required', 'in:draft,pending_approval,published,archived'],
+        ]);
+
+        $status = $validated['status'];
+        if (in_array($status, ['published', 'archived'], true) && ! $request->user()->can('cms.publish')) {
+            $status = 'pending_approval';
+        }
+
+        $slug = Str::slug($validated['slug'] ?: $validated['title']);
+        if ($slug === '' || Page::where('slug', $slug)->where('id', '!=', $page->id)->exists()) {
+            return back()->with('error', "The page slug [{$slug}] is invalid or already in use by another CMS page.");
+        }
+
+        $page->update([
+            'title' => trim($validated['title']),
+            'slug' => $slug,
+            'excerpt' => $validated['excerpt'] ?? null,
+            'body' => $this->sanitizer->sanitize($validated['body']),
+            'status' => $status,
+            'published_at' => $status === 'published' ? ($page->published_at ?? now()) : $page->published_at,
+            'approved_by' => $status === 'published' ? $request->user()->id : $page->approved_by,
+        ]);
+
+        $this->audit->log('cms.page_updated', $page, null, ['slug' => $page->slug, 'status' => $status], $request->user());
+
+        return back()->with('success', "CMS page [{$page->title}] updated.");
+    }
+
+    public function previewPage(Request $request, Page $page): View
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        return view('public.page', ['page' => $page, 'isPreview' => true]);
+    }
+
     public function publishPage(Request $request, Page $page): RedirectResponse
     {
         abort_unless($request->user()->can('cms.publish'), 403);
@@ -376,6 +515,26 @@ class OperationsAdminController extends Controller
         $this->audit->log('cms.page_published', $page, null, ['slug' => $page->slug], $request->user());
 
         return back()->with('success', "Page [{$page->title}] published.");
+    }
+
+    public function unpublishPage(Request $request, Page $page): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $page->update(['status' => 'draft']);
+        $this->audit->log('cms.page_unpublished', $page, null, ['slug' => $page->slug], $request->user());
+
+        return back()->with('success', "Page [{$page->title}] returned to draft.");
+    }
+
+    public function archivePage(Request $request, Page $page): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $page->update(['status' => 'archived']);
+        $this->audit->log('cms.page_archived', $page, null, ['slug' => $page->slug], $request->user());
+
+        return back()->with('success', "Page [{$page->title}] archived.");
     }
 
     public function storeMedia(Request $request): RedirectResponse
@@ -430,12 +589,69 @@ class OperationsAdminController extends Controller
         return back()->with('success', 'FAQ saved.');
     }
 
+    public function updateFaq(Request $request, Faq $faq): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'category' => ['required', 'string', 'max:60'],
+            'question' => ['required', 'string', 'max:255'],
+            'answer' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $faq->update($validated);
+        $this->audit->log('cms.faq_updated', $faq, null, ['category' => $faq->category], $request->user());
+
+        return back()->with('success', 'FAQ updated.');
+    }
+
     public function toggleFaq(Request $request, Faq $faq): RedirectResponse
     {
         abort_unless($request->user()->can('cms.publish'), 403);
         $faq->update(['is_published' => ! $faq->is_published]);
 
         return back()->with('success', 'FAQ visibility updated.');
+    }
+
+    public function reorderFaq(Request $request, Faq $faq): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'direction' => ['required', 'in:up,down'],
+        ]);
+
+        DB::transaction(function () use ($faq, $validated) {
+            $ordered = Faq::orderBy('sort_order')->orderBy('id')->get()->values();
+            // Normalize sequential sort orders first
+            foreach ($ordered as $idx => $item) {
+                $targetOrder = $idx + 1;
+                if ((int) $item->sort_order !== $targetOrder) {
+                    $item->update(['sort_order' => $targetOrder]);
+                }
+            }
+
+            $currentIndex = $ordered->search(fn (Faq $item) => $item->id === $faq->id);
+            if ($currentIndex === false) {
+                return;
+            }
+
+            $swapIndex = $validated['direction'] === 'up' ? $currentIndex - 1 : $currentIndex + 1;
+            if (! isset($ordered[$swapIndex])) {
+                return;
+            }
+
+            $currentFaq = $ordered[$currentIndex];
+            $neighborFaq = $ordered[$swapIndex];
+
+            $currentOrder = $currentFaq->sort_order;
+            $currentFaq->update(['sort_order' => $neighborFaq->sort_order]);
+            $neighborFaq->update(['sort_order' => $currentOrder]);
+        });
+
+        $this->audit->log('cms.faq_reordered', $faq, null, ['direction' => $validated['direction']], $request->user());
+
+        return back()->with('success', 'FAQ display order updated.');
     }
 
     public function resolveEnquiry(Request $request, ContactEnquiry $enquiry): RedirectResponse
@@ -574,6 +790,25 @@ class OperationsAdminController extends Controller
 
         $old = $user->getRoleNames()->all();
         $user->syncRoles($validated['roles'] ?? []);
+        $user->forgetCachedPermissions();
+        $user->refresh();
+
+        // Enforce executive governance: revoking endorsement role immediately deactivates active ExecutiveAppointment records
+        if (! $user->can('applications.endorse')) {
+            $deactivatedCount = $user->executiveAppointments()
+                ->where('is_active', true)
+                ->update([
+                    'is_active' => false,
+                    'ended_at' => now()->toDateString(),
+                ]);
+
+            if ($deactivatedCount > 0) {
+                $this->audit->log('governance.executive_appointments_auto_revoked', $user, null, [
+                    'deactivated_count' => $deactivatedCount,
+                    'reason' => 'Executive endorsement permission revoked during role sync.',
+                ], $request->user());
+            }
+        }
 
         $this->audit->log('security.user_roles_updated', $user, ['roles' => $old], ['roles' => $validated['roles'] ?? []], $request->user());
 
@@ -629,10 +864,22 @@ class OperationsAdminController extends Controller
             return back()->with('error', 'You cannot deactivate your own account.');
         }
 
-        $user->update(['is_active' => ! $user->is_active]);
+        $nextActive = ! $user->is_active;
+        $user->is_active = $nextActive;
+        if (! $nextActive) {
+            $user->setRememberToken(Str::random(60));
+        }
+        $user->save();
+
+        if (! $nextActive && config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->delete();
+        }
+
         $this->audit->log('security.user_status_toggled', $user, null, ['is_active' => $user->is_active], $request->user());
 
-        return back()->with('success', $user->is_active ? "User {$user->name} activated." : "User {$user->name} deactivated.");
+        return back()->with('success', $user->is_active ? "User {$user->name} activated." : "User {$user->name} deactivated and active sessions invalidated.");
     }
 
     // --- SYSTEM SETTINGS ---
@@ -651,7 +898,16 @@ class OperationsAdminController extends Controller
 
         $request->validate([
             'brand_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'reg_number_format' => ['required', 'string', 'max:64'],
         ]);
+
+        try {
+            $validatedRegFormat = RegistrationCompletionService::validateRegistrationFormat(
+                (string) $request->input('reg_number_format', '')
+            );
+        } catch (WorkflowException $e) {
+            return back()->withInput()->withErrors(['reg_number_format' => $e->getMessage()]);
+        }
 
         if ($request->hasFile('brand_logo')) {
             $logoPath = $request->file('brand_logo')->store('branding', 'public');
@@ -670,6 +926,7 @@ class OperationsAdminController extends Controller
             'contact_approved' => ['contact', 'boolean', true],
             'reg_number_format' => ['governance', 'string', false],
             'electronic_endorsement_approved' => ['governance', 'boolean', false],
+            'require_signatory_asset' => ['governance', 'boolean', false],
             'welfare_enabled' => ['governance', 'boolean', true],
             'bank_name' => ['governance', 'string', false],
             'bank_account_name' => ['governance', 'string', false],
@@ -678,7 +935,11 @@ class OperationsAdminController extends Controller
         ];
 
         foreach ($fields as $key => [$group, $type, $isPublic]) {
-            $val = $type === 'boolean' ? $request->boolean($key) : (string) $request->input($key, '');
+            if ($key === 'reg_number_format') {
+                $val = $validatedRegFormat;
+            } else {
+                $val = $type === 'boolean' ? $request->boolean($key) : (string) $request->input($key, '');
+            }
             SystemSetting::setValue($key, $val, $group, $type, $isPublic, $request->user()->id);
         }
 

@@ -1,5 +1,21 @@
 # Changelog — `absid-membership-portal`
 
+## [1.2.0] — 2026-12-20 (Audit 03A — Priority Security Hardening & Functional Integrity Completion)
+
+### Security Hardening
+- **`DEF-21` (2FA & Account Security):** Moved `/account/security*` routes behind `['auth', 'active.user', '2fa']` with rate limiting; blocked unverified 2FA sessions from replacing authenticators or exporting NDPA data; enforced current-password confirmation and current-2FA verification before authenticator replacement, recovery-code regeneration (`POST /account/security/2fa/recovery-codes`), and 2FA disablement; added constant-time `hash_equals()` recovery matching; invalidated other active DB sessions and rotated `remember_token` on password/2FA changes.
+- **`DEF-24` (Payment Provider Security):** Rejected invalid/unknown payment providers (removed silent Paystack fallback); enforced server-side `enabled` flags for Paystack & Flutterwave; prevented live mode from falling back to sandbox checkout when credentials are missing/placeholder; hardened gateway error handling and added 30-second idempotent duplicate initiation guard.
+- **`DEF-29` (Session & Governance Guards):** Added `EnsureUserIsActive` middleware (`active.user`) to terminate deactivated user sessions immediately; purged DB sessions on user deactivation; automatically deactivated active `ExecutiveAppointment` rows when `applications.endorse` permission is revoked via role sync; rate-limited public `/membership?track=` lookups; expanded `AuditLogService` redaction keys.
+
+### Functional Integrity
+- **`DEF-22` (Registration Number Integrity):** Added strict `RegistrationCompletionService::validateRegistrationFormat()` (mandatory `{SEQ}`, allow-listed placeholders), race-safe first-row `RegistrationSequence` initialization, and bounded retry cap (`MAX_SEQUENCE_RETRIES = 50`).
+- **`DEF-23` (Certificate & ID Card Readiness + Signatories):** Added independent `isCertificateReady()`, `isIdCardReady()`, `getDocumentReadinessReport()`, and optional `require_signatory_asset` policy; decoupled post-registration document issuance from the core member registration transaction with an Admin Pending Credentials Retry Queue (`target=certificate|id_card|all`); added signatory edit, private signature/seal replacement, deactivate/reactivate toggle, and lifecycle audit history.
+- **`DEF-25` (Technical Resource Downloads):** Stored all uploaded resource PDFs on `private` disk and added `GET /resources/{slug}/download` with approval status and active-member authorization plus download button on `resource-show.blade.php`.
+- **`DEF-26` & `DEF-30` (Full CMS Listing Management):** Replaced 8-item slices with full search, status filtering, independent pagination, inline editing, draft previews, publish/unpublish/archive controls, and transactional FAQ reordering; fixed latent Blade `@section('meta_description', null)` output-buffer leak on `news-show.blade.php` and `page.blade.php`.
+- **`DEF-27` (Filtered Report Exports):** Applied active query filters (`from`, `to`, `category_id`, `status`, `provider`, `type`, `q`) across Members, Applications, and Finance CSV exports.
+- **`DEF-28` (Notification Reliability):** Upgraded `PortalEventNotification` to `ShouldQueue` with `$this->afterCommit()`, retry backoff, and failure logging, and isolated all workflow/payment/registration notification dispatches so SMTP errors can never roll back committed records.
+- **Verification:** Added 12 targeted regression tests in `tests/Feature/Audit/SecurityHardening03ATest.php` (total: **36 passed, 492 assertions**).
+
 ## [1.1.1] — 2026-12-20 (Audit 02 Pass-2 Verification & UI Completeness Closure)
 
 ### Fixed & Added

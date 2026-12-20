@@ -33,7 +33,22 @@ class AdminDashboardController extends Controller
     {
         abort_unless($request->user()->can('reports.view'), 403);
 
-        $members = Member::with(['category', 'user'])->orderBy('registration_number')->get();
+        $from = $request->filled('from') ? Carbon::parse((string) $request->query('from'))->startOfDay() : null;
+        $to = $request->filled('to') ? Carbon::parse((string) $request->query('to'))->endOfDay() : null;
+        $categoryId = $request->filled('category_id') ? (int) $request->query('category_id') : null;
+        $status = $request->filled('status') ? (string) $request->query('status') : null;
+        $search = trim((string) $request->query('q', ''));
+
+        $members = Member::with(['category', 'user'])
+            ->when($from, fn ($q) => $q->where('registered_at', '>=', $from))
+            ->when($to, fn ($q) => $q->where('registered_at', '<=', $to))
+            ->when($categoryId, fn ($q) => $q->where('membership_category_id', $categoryId))
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq
+                ->where('registration_number', 'like', "%{$search}%")
+                ->orWhere('display_name', 'like', "%{$search}%")))
+            ->orderBy('registration_number')
+            ->get();
 
         return response()->streamDownload(function () use ($members) {
             $out = fopen('php://output', 'w');

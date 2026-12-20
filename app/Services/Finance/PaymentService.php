@@ -20,6 +20,7 @@ use App\Services\Security\AuditLogService;
 use App\Services\Workflow\ApplicationWorkflowService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class PaymentService
@@ -37,8 +38,56 @@ class PaymentService
     {
         $this->assertInvoicePayable($invoice, $payer);
 
-        $provider ??= PaymentProvider::tryFrom((string) config('absid.payments.default_provider', 'paystack'))
-            ?? PaymentProvider::Paystack;
+        if ($provider === null) {
+            $defaultName = strtolower(trim((string) config('absid.payments.default_provider', 'paystack')));
+            $provider = PaymentProvider::tryFrom($defaultName);
+            if (! $provider) {
+                throw new WorkflowException("Configured default payment provider [{$defaultName}] is invalid.");
+            }
+        }
+
+        if (! in_array($provider, [PaymentProvider::Paystack, PaymentProvider::Flutterwave], true)) {
+            throw new WorkflowException("{$provider->label()} cannot be used for online gateway checkout.");
+        }
+
+        if (! (bool) config("absid.payments.{$provider->value}.enabled", false)) {
+            throw new WorkflowException("{$provider->label()} online payments are currently disabled.");
+        }
+
+        $sandboxMode = (bool) config('absid.payments.sandbox_mode', true);
+
+        // Idempotent guard against rapid duplicate initiation requests for the same invoice & provider
+        $recentInitiated = Payment::where('invoice_id', $invoice->id)
+            ->where('user_id', $payer->id)
+            ->where('provider', $provider->value)
+            ->where('status', PaymentStatus::Initiated->value)
+            ->where('created_at', '>=', now()->subSeconds(30))
+            ->latest('id')
+            ->first();
+
+        if ($recentInitiated) {
+            if ($sandboxMode) {
+                return [
+                    'payment' => $recentInitiated,
+                    'authorization_url' => route('payments.sandbox.checkout', ['reference' => $recentInitiated->reference]),
+                    'sandbox' => true,
+                ];
+            }
+
+            $cachedAuthUrl = data_get($recentInitiated->gateway_response, 'authorization_url');
+            if (is_string($cachedAuthUrl) && $cachedAuthUrl !== '') {
+                return [
+                    'payment' => $recentInitiated,
+                    'authorization_url' => $cachedAuthUrl,
+                    'sandbox' => false,
+                ];
+            }
+        }
+
+        // Validate live gateway credentials BEFORE creating a payment attempt when sandbox mode is disabled
+        if (! $sandboxMode) {
+            $this->assertLiveProviderCredentials($provider);
+        }
 
         $reference = 'ABSID-PAY-'.now()->format('YmdHis').'-'.strtoupper(Str::random(6));
 
@@ -48,7 +97,7 @@ class PaymentService
             'user_id' => $payer->id,
             'provider' => $provider,
             'amount_kobo' => $invoice->amount_kobo,
-            'currency' => $invoice->currency,
+            'currency' => strtoupper($invoice->currency),
             'status' => PaymentStatus::Initiated,
         ]);
 
@@ -56,78 +105,22 @@ class PaymentService
             'invoice_number' => $invoice->invoice_number,
             'amount_kobo' => $invoice->amount_kobo,
             'provider' => $provider->value,
+            'sandbox' => $sandboxMode,
         ], $payer);
 
-        $sandboxMode = (bool) config('absid.payments.sandbox_mode', true);
-        $paystackSecret = (string) config('absid.payments.paystack.secret_key');
-        $flwSecret = (string) config('absid.payments.flutterwave.secret_key');
-
-        // Live / real test-key Paystack initialization when non-placeholder secret key is supplied
-        if ($provider === PaymentProvider::Paystack && ! $sandboxMode && $paystackSecret !== '' && ! str_contains($paystackSecret, 'placeholder')) {
-            $response = Http::withToken($paystackSecret)
-                ->timeout(15)
-                ->post(rtrim((string) config('absid.payments.paystack.base_url'), '/').'/transaction/initialize', [
-                    'email' => $payer->email,
-                    'amount' => $invoice->amount_kobo,
-                    'currency' => $invoice->currency,
-                    'reference' => $payment->reference,
-                    'callback_url' => route('payments.callback', ['provider' => 'paystack']),
-                    'metadata' => [
-                        'invoice_id' => $invoice->id,
-                        'invoice_number' => $invoice->invoice_number,
-                        'invoice_type' => $invoice->invoice_type->value,
-                    ],
-                ]);
-
-            if (! $response->successful() || ! data_get($response->json(), 'status')) {
-                $payment->update(['status' => PaymentStatus::Failed, 'gateway_response' => $response->json()]);
-                throw new WorkflowException('Unable to initialize Paystack checkout. Please try again or use bank transfer.');
-            }
-
+        if ($sandboxMode) {
             return [
                 'payment' => $payment,
-                'authorization_url' => (string) data_get($response->json(), 'data.authorization_url'),
-                'sandbox' => false,
+                'authorization_url' => route('payments.sandbox.checkout', ['reference' => $payment->reference]),
+                'sandbox' => true,
             ];
         }
 
-        // Live / real test-key Flutterwave initialization when enabled and configured
-        if ($provider === PaymentProvider::Flutterwave && ! $sandboxMode && $flwSecret !== '' && ! str_contains($flwSecret, 'placeholder')) {
-            $response = Http::withToken($flwSecret)
-                ->timeout(15)
-                ->post(rtrim((string) config('absid.payments.flutterwave.base_url'), '/').'/payments', [
-                    'tx_ref' => $payment->reference,
-                    'amount' => $invoice->amount_kobo / 100,
-                    'currency' => $invoice->currency,
-                    'redirect_url' => route('payments.callback', ['provider' => 'flutterwave']),
-                    'customer' => [
-                        'email' => $payer->email,
-                        'name' => $payer->name,
-                    ],
-                    'customizations' => [
-                        'title' => 'ABSID Membership Portal',
-                        'description' => $invoice->description,
-                    ],
-                ]);
-
-            if (! $response->successful() || data_get($response->json(), 'status') !== 'success') {
-                $payment->update(['status' => PaymentStatus::Failed, 'gateway_response' => $response->json()]);
-                throw new WorkflowException('Unable to initialize Flutterwave checkout. Please try again or use bank transfer.');
-            }
-
-            return [
-                'payment' => $payment,
-                'authorization_url' => (string) data_get($response->json(), 'data.link'),
-                'sandbox' => false,
-            ];
+        if ($provider === PaymentProvider::Paystack) {
+            return $this->initializePaystackLive($payment, $invoice, $payer);
         }
 
-        // Sandbox checkout flow for local/staging/testing without initiating real financial charges
-        return [
-            'payment' => $payment,
-            'authorization_url' => route('payments.sandbox.checkout', ['reference' => $payment->reference]),
-            'sandbox' => true,
-        ];
+        return $this->initializeFlutterwaveLive($payment, $invoice, $payer);
     }
 
     public function submitManualBankTransfer(Invoice $invoice, User $payer, string $evidencePath, ?string $notes = null): Payment
@@ -258,7 +251,6 @@ class PaymentService
             throw new WorkflowException('Invalid Paystack webhook signature.');
         }
 
-        // Deduplicate repeated webhook deliveries
         $existing = PaymentWebhookEvent::where('provider', 'paystack')->where('event_id', $eventId)->first();
         if ($existing && $existing->processing_status === 'processed') {
             return ['status' => 'duplicate_ignored', 'event_id' => $eventId];
@@ -320,7 +312,6 @@ class PaymentService
         ]);
 
         if (strtolower((string) data_get($decoded, 'data.status')) === 'successful' && $reference !== '') {
-            // Flutterwave reports major units (NGN), convert cleanly to kobo
             $amountNgn = (float) data_get($decoded, 'data.amount', 0);
             $this->verifyFromGatewayPayload($reference, [
                 'status' => 'successful',
@@ -363,8 +354,8 @@ class PaymentService
             throw new WorkflowException('You are not authorized to reject manual payments.');
         }
 
-        return DB::transaction(function () use ($payment, $financeOfficer, $reason) {
-            $lockedPayment = Payment::lockForUpdate()->findOrFail($payment->id);
+        $result = DB::transaction(function () use ($payment, $financeOfficer, $reason) {
+            $lockedPayment = Payment::lockForUpdate()->with('user')->findOrFail($payment->id);
             if ($lockedPayment->status !== PaymentStatus::PendingReview) {
                 throw new WorkflowException('Only pending manual payments can be rejected.');
             }
@@ -386,16 +377,25 @@ class PaymentService
                 'rejected_by' => $financeOfficer->id,
             ], $financeOfficer);
 
-            $lockedPayment->user?->notify(new PortalEventNotification(
+            return ['payment' => $lockedPayment->fresh(), 'invoice' => $invoice, 'user' => $lockedPayment->user];
+        });
+
+        try {
+            $result['user']?->notify(new PortalEventNotification(
                 'Bank Transfer Verification Declined',
-                "Your submitted bank transfer proof for invoice {$invoice->invoice_number} could not be verified. Reason: {$reason}",
+                "Your submitted bank transfer proof for invoice {$result['invoice']->invoice_number} could not be verified. Reason: {$reason}",
                 'View Invoices',
                 url('/member/invoices'),
                 'payment'
             ));
+        } catch (\Throwable $e) {
+            Log::warning('Failed to dispatch manual payment rejection notification.', [
+                'payment_id' => $result['payment']->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
-            return $lockedPayment->fresh();
-        });
+        return $result['payment'];
     }
 
     public function createAdjustment(Payment $payment, User $financeOfficer, string $type, int $amountKobo, string $reason): FinancialAdjustment
@@ -424,6 +424,121 @@ class PaymentService
 
             return $adjustment;
         });
+    }
+
+    /**
+     * @return array{payment: Payment, authorization_url: string, sandbox: bool}
+     */
+    private function initializePaystackLive(Payment $payment, Invoice $invoice, User $payer): array
+    {
+        $secret = (string) config('absid.payments.paystack.secret_key');
+
+        try {
+            $response = Http::withToken($secret)
+                ->timeout(15)
+                ->post(rtrim((string) config('absid.payments.paystack.base_url'), '/').'/transaction/initialize', [
+                    'email' => $payer->email,
+                    'amount' => $invoice->amount_kobo,
+                    'currency' => strtoupper($invoice->currency),
+                    'reference' => $payment->reference,
+                    'callback_url' => route('payments.callback', ['provider' => 'paystack']),
+                    'metadata' => [
+                        'invoice_id' => $invoice->id,
+                        'invoice_number' => $invoice->invoice_number,
+                        'invoice_type' => $invoice->invoice_type->value,
+                    ],
+                ]);
+        } catch (\Throwable $e) {
+            $payment->update([
+                'status' => PaymentStatus::Failed,
+                'gateway_response' => ['transport_error' => $e->getMessage()],
+            ]);
+            Log::error('Paystack initialization transport error.', ['reference' => $payment->reference, 'error' => $e->getMessage()]);
+            throw new WorkflowException('Could not connect to Paystack payment gateway. Please try again or use bank transfer.');
+        }
+
+        $authUrl = (string) data_get($response->json(), 'data.authorization_url', '');
+        if (! $response->successful() || ! data_get($response->json(), 'status') || $authUrl === '') {
+            $payment->update(['status' => PaymentStatus::Failed, 'gateway_response' => $response->json()]);
+            throw new WorkflowException('Unable to initialize Paystack checkout. Please try again or use bank transfer.');
+        }
+
+        $payment->update([
+            'gateway_response' => array_merge($response->json() ?? [], ['authorization_url' => $authUrl]),
+        ]);
+
+        return [
+            'payment' => $payment,
+            'authorization_url' => $authUrl,
+            'sandbox' => false,
+        ];
+    }
+
+    /**
+     * @return array{payment: Payment, authorization_url: string, sandbox: bool}
+     */
+    private function initializeFlutterwaveLive(Payment $payment, Invoice $invoice, User $payer): array
+    {
+        $secret = (string) config('absid.payments.flutterwave.secret_key');
+
+        try {
+            $response = Http::withToken($secret)
+                ->timeout(15)
+                ->post(rtrim((string) config('absid.payments.flutterwave.base_url'), '/').'/payments', [
+                    'tx_ref' => $payment->reference,
+                    'amount' => $invoice->amount_kobo / 100,
+                    'currency' => strtoupper($invoice->currency),
+                    'redirect_url' => route('payments.callback', ['provider' => 'flutterwave']),
+                    'customer' => [
+                        'email' => $payer->email,
+                        'name' => $payer->name,
+                    ],
+                    'customizations' => [
+                        'title' => 'ABSID Membership Portal',
+                        'description' => $invoice->description,
+                    ],
+                ]);
+        } catch (\Throwable $e) {
+            $payment->update([
+                'status' => PaymentStatus::Failed,
+                'gateway_response' => ['transport_error' => $e->getMessage()],
+            ]);
+            Log::error('Flutterwave initialization transport error.', ['reference' => $payment->reference, 'error' => $e->getMessage()]);
+            throw new WorkflowException('Could not connect to Flutterwave payment gateway. Please try again or use bank transfer.');
+        }
+
+        $authUrl = (string) data_get($response->json(), 'data.link', '');
+        if (! $response->successful() || data_get($response->json(), 'status') !== 'success' || $authUrl === '') {
+            $payment->update(['status' => PaymentStatus::Failed, 'gateway_response' => $response->json()]);
+            throw new WorkflowException('Unable to initialize Flutterwave checkout. Please try again or use bank transfer.');
+        }
+
+        $payment->update([
+            'gateway_response' => array_merge($response->json() ?? [], ['authorization_url' => $authUrl]),
+        ]);
+
+        return [
+            'payment' => $payment,
+            'authorization_url' => $authUrl,
+            'sandbox' => false,
+        ];
+    }
+
+    private function assertLiveProviderCredentials(PaymentProvider $provider): void
+    {
+        $secret = trim((string) config("absid.payments.{$provider->value}.secret_key", ''));
+        $baseUrl = trim((string) config("absid.payments.{$provider->value}.base_url", ''));
+
+        $isMissing = $secret === ''
+            || str_contains(strtolower($secret), 'placeholder')
+            || str_contains(strtolower($secret), 'your_')
+            || $baseUrl === '';
+
+        if ($isMissing) {
+            throw new WorkflowException(
+                "{$provider->label()} live mode is enabled, but valid gateway credentials are missing. Contact the ABSID Finance Office or pay via bank transfer."
+            );
+        }
     }
 
     private function finalizeVerifiedPayment(
@@ -473,7 +588,6 @@ class PaymentService
             'provider' => $payment->provider->value,
         ], $actor);
 
-        // Trigger downstream membership workflow safely
         if ($invoice->application_id) {
             $application = $invoice->application()->first();
             if ($application) {
@@ -502,7 +616,15 @@ class PaymentService
             throw new WorkflowException('This invoice has been cancelled.');
         }
 
-        // Strict guard: never allow initiating registration fee payment before application approval
+        if ($invoice->amount_kobo <= 0) {
+            throw new WorkflowException('Invoice amount must be greater than zero.');
+        }
+
+        $expectedCurrency = strtoupper((string) config('absid.currency', 'NGN'));
+        if (strtoupper((string) $invoice->currency) !== $expectedCurrency) {
+            throw new WorkflowException("Unsupported invoice currency [{$invoice->currency}]. Only {$expectedCurrency} invoices may be paid.");
+        }
+
         if ($invoice->invoice_type === InvoiceType::RegistrationFee) {
             $application = $invoice->application()->with(['category', 'honoraryConferral'])->first();
             if (! $application || ! in_array($application->status, [

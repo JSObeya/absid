@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="space-y-5">
-    <form method="GET" action="{{ route('admin.applications.index') }}" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+    <form method="GET" action="{{ route('admin.applications.index') }}" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Search reference, name, email..." class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
         <select name="status" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
             <option value="">All Statuses</option>
@@ -19,6 +19,7 @@
             @endforeach
         </select>
         <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-4 py-2 text-sm">Filter</button>
+        <a href="{{ route('admin.applications.export.csv', request()->query()) }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">Export Filtered CSV</a>
     </form>
 
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">

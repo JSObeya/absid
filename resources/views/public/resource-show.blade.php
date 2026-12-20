@@ -7,6 +7,9 @@
     <article class="mt-6 bg-white rounded-2xl border border-slate-200 p-8">
         <div class="flex flex-wrap items-center gap-2 text-xs mb-3">
             <span class="rounded-full bg-emerald-50 text-[#14532D] px-3 py-1 font-bold">{{ $resource->category?->name }}</span>
+            @if($resource->access_level === 'members_only')
+                <span class="rounded-full bg-slate-900 text-white px-3 py-1 font-semibold">Members-Only Resource</span>
+            @endif
             @if($resource->is_safety_critical)
                 <span class="rounded-full bg-amber-100 text-amber-900 px-3 py-1 font-semibold">Technically Reviewed Safety Guidance</span>
             @endif
@@ -18,11 +21,20 @@
             @if($resource->source_attribution) &bull; Source: {{ $resource->source_attribution }} @endif
         </p>
 
-        @if($resource->external_url)
-            <div class="mt-5">
-                <a href="{{ $resource->external_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl bg-[#14532D] text-white px-4 py-2 text-sm font-semibold">
-                    Open External Resource &rarr;
-                </a>
+        @if($resource->file_path || $resource->external_url)
+            <div class="mt-5 flex flex-wrap items-center gap-3">
+                @if($resource->file_path)
+                    <a href="{{ route('resources.download', $resource->slug) }}"
+                       class="inline-flex items-center gap-2 rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white px-4 py-2.5 text-sm font-semibold transition">
+                        Download Technical PDF &darr;
+                    </a>
+                @endif
+                @if($resource->external_url)
+                    <a href="{{ $resource->external_url }}" target="_blank" rel="noopener noreferrer"
+                       class="inline-flex items-center gap-2 rounded-xl border border-slate-300 text-[#0F172A] hover:bg-slate-50 px-4 py-2.5 text-sm font-semibold transition">
+                        Open External Resource &rarr;
+                    </a>
+                @endif
             </div>
         @endif
 

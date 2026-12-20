@@ -1,6 +1,6 @@
 # Automated Test & QA Results — `absid-membership-portal`
 
-**Execution Date:** 2026-12-20 (Post-Implementation Audit 02 — Pass-2 Final Verification)  
+**Execution Date:** 2026-12-20 (Audit 03A — Release `v1.2.0` Final Verification)  
 **Environment:** Windows + Laragon, PHP 8.5.6 (Composer platform-locked to Hostinger PHP 8.3.38), Laravel 13.48.0, MySQL 8.4.3 (`absid_portal_testing`)  
 **External Services:** `Mail::fake()`, `Notification::fake()`, `Http::fake()`, `Storage::fake('private'/'public')`, Payment Sandbox Mode (zero live financial transactions)
 
@@ -8,14 +8,15 @@
 
 ## 1. Automated PHPUnit Test Run (`php artisan test`)
 
-**Result:** **24 passed, 0 failed (342 assertions)** — Duration: `153.15s` — Exit Code: `0`
+**Result:** **36 passed, 0 failed, 0 risky (492 assertions)** — Duration: `88.11s` — Exit Code: `0`
 
 | Suite & Test Case | Status | Duration |
 |---|---|---|
 | `Tests\Unit\ExampleTest` — that true is true | PASS | 0.01s |
 | `Tests\Feature\Audit\GapClosureVerificationTest` — DEF-01 system settings reflect immediately without stale static cache | PASS | 41.67s |
 | `Tests\Feature\Audit\GapClosureVerificationTest` — DEF-02 Flutterwave callback & signed webhook verification | PASS | 7.62s |
-| `Tests\Feature\Audit\GapClosureVerificationTest` — DEF-05..DEF-13 & DEF-17..DEF-19 closed gaps (appointment revocation, CMS media/FAQ/enquiry/tickets/publish, safety resource approval, partner activity, withdrawal, NDPA export, paid training invoice, applications CSV, branded 404, Flutterwave UI, draft signatory approval) | PASS | 7.17s |
+| `Tests\Feature\Audit\GapClosureVerificationTest` — DEF-05..DEF-13 & DEF-17..DEF-19 closed gaps (appointment revocation, CMS media/FAQ/enquiry/tickets/publish, safety resource approval, partner activity, withdrawal, NDPA export, paid training invoice, applications CSV, branded 404, Flutterwave UI, draft signatory approval) | PASS | 2.08s |
+| `Tests\Feature\Audit\SecurityHardening03ATest` — 12 Audit 03A regression tests (2FA unverified-session block & replacement, recovery regeneration & NDPA confirmation, reg format & concurrency, independent certificate/ID card readiness & retry, signatory lifecycle, payment provider security, resource PDF downloads, full CMS search/pagination/preview/archive/reorder, filtered CSV exports, queued after-commit notifications, active-session termination & executive role auto-revocation) | PASS (12/12) | 15.63s |
 | `Tests\Feature\Auth\AuthenticationTest` — applicant can register and verify email | PASS | 1.66s |
 | `Tests\Feature\Auth\AuthenticationTest` — user can login, reset password, and verify TOTP 2FA (+ QR SVG) | PASS | 2.66s |
 | `Tests\Feature\ExampleTest` — the application returns a successful response | PASS | 0.20s |
@@ -41,8 +42,9 @@
 
 ## 2. Build, Database & Security Tooling Results
 
-- **`npm run build`:** Passed (`8.85s`, `public/build/manifest.json`, `app-BCmdFPg4.css` 64.63 kB / 12.95 kB gzip, `app-CovcOBro.js` 607.37 kB / 172.21 kB gzip).
+- **`npm run build`:** Passed (`16.71s`, `public/build/manifest.json`, `app-CChE4eeI.css` 65.39 kB / 13.03 kB gzip, `app-CovcOBro.js` 607.37 kB / 172.21 kB gzip).
 - **`composer audit --no-interaction`:** `No security vulnerability advisories found.`
 - **`composer validate --no-check-publish`:** `composer.json` valid with pinned caret constraints (`^3.1`, `^6.0`, `^4.4`, `^8.6`); `composer.lock` refreshed cleanly.
 - **`php artisan migrate:status`:** All 12 migrations Ran cleanly on MySQL 8.4.3.
-- **Browser Visual Screenshot Verification:** Host Chrome remote debugging (`DevToolsActivePort`) was unavailable during automated browser invocation; manual UAT visual sign-off or Chrome remote debugging activation (`chrome://inspect/#remote-debugging`) is documented in `UI_UX_AUDIT_REPORT.md` and `PRODUCTION_READINESS_REPORT.md`.
+- **`php artisan route:list`:** 168 routes registered cleanly.
+- **Browser Visual Screenshot Verification:** Host Chrome remote debugging (`DevToolsActivePort`) was unavailable during automated browser invocation; manual UAT visual sign-off or Chrome remote debugging activation (`chrome://inspect/#remote-debugging`) is documented in `UI_UX_AUDIT_REPORT.md`, `AUDIT_03A_TEST_RESULTS.md`, and `PRODUCTION_READINESS_REPORT.md`.

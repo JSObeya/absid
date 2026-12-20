@@ -67,8 +67,10 @@
         </form>
 
         @if($trackRef !== '')
-            <div class="mt-5 rounded-xl border p-4 {{ $trackedApplication ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50' }}">
-                @if($trackedApplication)
+            <div class="mt-5 rounded-xl border p-4 {{ !empty($trackThrottled) ? 'border-rose-200 bg-rose-50' : ($trackedApplication ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50') }}">
+                @if(!empty($trackThrottled))
+                    <p class="text-sm text-rose-900">Too many application status lookups from your network. Please wait a minute and try again.</p>
+                @elseif($trackedApplication)
                     <p class="text-xs font-semibold uppercase text-[#14532D]">{{ $trackedApplication->reference }} &bull; {{ $trackedApplication->category->name }}</p>
                     <p class="text-base font-bold text-[#0F172A] mt-1">Current Stage: {{ $trackedApplication->status->label() }}</p>
                     <p class="text-sm text-slate-700 mt-1">{{ $trackedApplication->status->nextActionForApplicant() }}</p>

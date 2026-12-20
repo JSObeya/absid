@@ -35,6 +35,7 @@ Route::post('/training/{programme}/register', [PublicSiteController::class, 'tra
 
 Route::get('/resources', [PublicSiteController::class, 'resourcesIndex'])->name('resources.index');
 Route::get('/resources/{slug}', [PublicSiteController::class, 'resourceShow'])->name('resources.show');
+Route::get('/resources/{slug}/download', [PublicSiteController::class, 'resourceDownload'])->name('resources.download');
 
 Route::get('/news', [PublicSiteController::class, 'newsIndex'])->name('news.index');
 Route::get('/news/{slug}', [PublicSiteController::class, 'newsShow'])->name('news.show');
@@ -70,7 +71,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active.user'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // Email Verification
@@ -80,24 +81,37 @@ Route::middleware('auth')->group(function () {
     Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
         ->middleware('throttle:6,1')->name('verification.send');
 
-    // Two-Factor Challenge & Account Security
+    // Two-Factor Challenge (reachable while awaiting 2FA verification)
     Route::get('/two-factor/challenge', [TwoFactorController::class, 'showChallenge'])->name('two-factor.challenge');
     Route::post('/two-factor/challenge', [TwoFactorController::class, 'verifyChallenge'])
         ->middleware('throttle:10,1')->name('two-factor.challenge.verify');
 
-    Route::get('/account/security', [TwoFactorController::class, 'showSecurity'])->name('account.security');
-    Route::post('/account/security/2fa/begin', [TwoFactorController::class, 'beginEnrollment'])->name('two-factor.begin');
-    Route::post('/account/security/2fa/confirm', [TwoFactorController::class, 'confirmEnrollment'])->name('two-factor.confirm');
-    Route::post('/account/security/2fa/disable', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
-    Route::post('/account/security/password', [TwoFactorController::class, 'updatePassword'])->name('account.password.update');
-    Route::post('/account/security/profile', [TwoFactorController::class, 'updateProfile'])->name('account.profile.update');
-    Route::get('/account/security/data-export', [TwoFactorController::class, 'exportPersonalData'])->name('account.data-export');
+    // Account Security & Sensitive Operations (protected by active 2FA session guard + throttling)
+    Route::middleware('2fa')->group(function () {
+        Route::get('/account/security', [TwoFactorController::class, 'showSecurity'])->name('account.security');
+        Route::post('/account/security/2fa/begin', [TwoFactorController::class, 'beginEnrollment'])
+            ->middleware('throttle:6,1')->name('two-factor.begin');
+        Route::post('/account/security/2fa/confirm', [TwoFactorController::class, 'confirmEnrollment'])
+            ->middleware('throttle:6,1')->name('two-factor.confirm');
+        Route::post('/account/security/2fa/recovery-codes', [TwoFactorController::class, 'regenerateRecoveryCodes'])
+            ->middleware('throttle:6,1')->name('two-factor.recovery-codes');
+        Route::post('/account/security/2fa/disable', [TwoFactorController::class, 'disable'])
+            ->middleware('throttle:6,1')->name('two-factor.disable');
+        Route::post('/account/security/password', [TwoFactorController::class, 'updatePassword'])
+            ->middleware('throttle:6,1')->name('account.password.update');
+        Route::post('/account/security/profile', [TwoFactorController::class, 'updateProfile'])
+            ->middleware('throttle:10,1')->name('account.profile.update');
+        Route::get('/account/security/data-export', [TwoFactorController::class, 'exportPersonalData'])
+            ->middleware('throttle:5,1')->name('account.data-export');
+        Route::post('/account/security/data-export', [TwoFactorController::class, 'exportPersonalData'])
+            ->middleware('throttle:5,1')->name('account.data-export.post');
+    });
 });
 
 // ============================================================================
 // 4. PROTECTED PRIVATE FILE DOWNLOADS (Policy Enforced)
 // ============================================================================
-Route::middleware(['auth', '2fa'])->prefix('files/private')->name('files.private.')->group(function () {
+Route::middleware(['auth', 'active.user', '2fa'])->prefix('files/private')->name('files.private.')->group(function () {
     Route::get('/application-document/{document}', [SecureFileController::class, 'applicationDocument'])->name('application-doc');
     Route::get('/payment-evidence/{payment}', [SecureFileController::class, 'paymentEvidence'])->name('payment-evidence');
     Route::get('/endorsement-document/{endorsement}', [SecureFileController::class, 'endorsementDocument'])->name('endorsement-doc');
@@ -105,9 +119,9 @@ Route::middleware(['auth', '2fa'])->prefix('files/private')->name('files.private
 });
 
 // ============================================================================
-// 5. MEMBER & APPLICANT PORTAL (Verified Email + 2FA)
+// 5. MEMBER & APPLICANT PORTAL (Verified Email + Active Account + 2FA)
 // ============================================================================
-Route::middleware(['auth', 'verified', '2fa'])->group(function () {
+Route::middleware(['auth', 'active.user', 'verified', '2fa'])->group(function () {
     Route::get('/dashboard', fn () => redirect()->route('member.dashboard'))->name('dashboard');
 
     Route::prefix('member')->name('member.')->group(function () {
@@ -161,7 +175,7 @@ Route::middleware(['auth', 'verified', '2fa'])->group(function () {
 // ============================================================================
 // 6. ADMINISTRATIVE & EXECUTIVE PORTAL
 // ============================================================================
-Route::middleware(['auth', 'verified', '2fa', 'permission:admin.access'])
+Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.access'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -199,6 +213,8 @@ Route::middleware(['auth', 'verified', '2fa', 'permission:admin.access'])
         Route::get('/certificates', [MemberAndDocumentAdminController::class, 'certificatesIndex'])->name('certificates.index');
         Route::post('/certificates/templates/{template}/approve', [MemberAndDocumentAdminController::class, 'approveTemplate'])->name('certificates.templates.approve');
         Route::post('/certificates/signatories', [MemberAndDocumentAdminController::class, 'storeSignatory'])->name('certificates.signatories.store');
+        Route::post('/certificates/signatories/{signatory}/update', [MemberAndDocumentAdminController::class, 'updateSignatory'])->name('certificates.signatories.update');
+        Route::post('/certificates/signatories/{signatory}/toggle', [MemberAndDocumentAdminController::class, 'toggleSignatoryActive'])->name('certificates.signatories.toggle');
         Route::post('/certificates/signatories/{signatory}/approve', [MemberAndDocumentAdminController::class, 'approveSignatory'])->name('certificates.signatories.approve');
         Route::post('/certificates/members/{member}/issue', [MemberAndDocumentAdminController::class, 'issueDocuments'])->name('certificates.members.issue');
         Route::get('/certificates/{certificate}/preview', [MemberAndDocumentAdminController::class, 'previewCertificate'])->name('certificates.preview');
@@ -226,12 +242,24 @@ Route::middleware(['auth', 'verified', '2fa', 'permission:admin.access'])
 
         Route::get('/cms', [OperationsAdminController::class, 'cmsIndex'])->name('cms.index');
         Route::post('/cms/posts', [OperationsAdminController::class, 'storePost'])->name('cms.posts.store');
+        Route::post('/cms/posts/{post}/update', [OperationsAdminController::class, 'updatePost'])->name('cms.posts.update');
+        Route::get('/cms/posts/{post}/preview', [OperationsAdminController::class, 'previewPost'])->name('cms.posts.preview');
         Route::post('/cms/posts/{post}/publish', [OperationsAdminController::class, 'publishPost'])->name('cms.posts.publish');
+        Route::post('/cms/posts/{post}/unpublish', [OperationsAdminController::class, 'unpublishPost'])->name('cms.posts.unpublish');
+        Route::post('/cms/posts/{post}/archive', [OperationsAdminController::class, 'archivePost'])->name('cms.posts.archive');
+
         Route::post('/cms/pages', [OperationsAdminController::class, 'storePage'])->name('cms.pages.store');
+        Route::post('/cms/pages/{page}/update', [OperationsAdminController::class, 'updatePage'])->name('cms.pages.update');
+        Route::get('/cms/pages/{page}/preview', [OperationsAdminController::class, 'previewPage'])->name('cms.pages.preview');
         Route::post('/cms/pages/{page}/publish', [OperationsAdminController::class, 'publishPage'])->name('cms.pages.publish');
+        Route::post('/cms/pages/{page}/unpublish', [OperationsAdminController::class, 'unpublishPage'])->name('cms.pages.unpublish');
+        Route::post('/cms/pages/{page}/archive', [OperationsAdminController::class, 'archivePage'])->name('cms.pages.archive');
+
         Route::post('/cms/media', [OperationsAdminController::class, 'storeMedia'])->name('cms.media.store');
         Route::post('/cms/faqs', [OperationsAdminController::class, 'storeFaq'])->name('cms.faqs.store');
+        Route::post('/cms/faqs/{faq}/update', [OperationsAdminController::class, 'updateFaq'])->name('cms.faqs.update');
         Route::post('/cms/faqs/{faq}/toggle', [OperationsAdminController::class, 'toggleFaq'])->name('cms.faqs.toggle');
+        Route::post('/cms/faqs/{faq}/reorder', [OperationsAdminController::class, 'reorderFaq'])->name('cms.faqs.reorder');
         Route::post('/cms/enquiries/{enquiry}/resolve', [OperationsAdminController::class, 'resolveEnquiry'])->name('cms.enquiries.resolve');
         Route::post('/cms/tickets/{ticket}/reply', [OperationsAdminController::class, 'replySupportTicket'])->name('cms.tickets.reply');
         Route::post('/cms/announcements', [OperationsAdminController::class, 'storeAnnouncement'])->name('cms.announcements.store');

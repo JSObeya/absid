@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureActiveMember;
 use App\Http\Middleware\EnsureTwoFactorVerified;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             '2fa' => EnsureTwoFactorVerified::class,
+            'active.user' => EnsureUserIsActive::class,
             'active.member' => EnsureActiveMember::class,
         ]);
     })

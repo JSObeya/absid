@@ -18,7 +18,7 @@
                 <p class="text-xs text-slate-500">Financial Reports</p>
                 <p class="text-sm font-semibold mt-1">Export reconciled ledger</p>
             </div>
-            <a href="{{ route('admin.finance.export.csv') }}" class="rounded-xl bg-[#14532D] text-white px-4 py-2 text-xs font-semibold">Export CSV</a>
+            <a href="{{ route('admin.finance.export.csv', request()->query()) }}" class="rounded-xl bg-[#14532D] text-white px-4 py-2 text-xs font-semibold">Export Filtered CSV</a>
         </div>
     </div>
 

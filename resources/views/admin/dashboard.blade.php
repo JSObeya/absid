@@ -28,15 +28,15 @@
         </form>
         <div class="flex flex-wrap gap-2">
             @can('applications.view_all')
-                <a href="{{ route('admin.applications.export.csv') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                <a href="{{ route('admin.applications.export.csv', request()->query()) }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
                     Export Applications CSV
                 </a>
             @endcan
-            <a href="{{ route('admin.reports.members.csv') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+            <a href="{{ route('admin.reports.members.csv', request()->query()) }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
                 Export Members CSV
             </a>
             @if($canViewFinance)
-                <a href="{{ route('admin.finance.export.csv') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                <a href="{{ route('admin.finance.export.csv', request()->query()) }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
                     Export Finance CSV
                 </a>
             @endif

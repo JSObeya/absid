@@ -27,7 +27,11 @@ use App\Services\Finance\InvoiceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PublicSiteController extends Controller
 {
@@ -78,11 +82,18 @@ class PublicSiteController extends Controller
     public function membership(Request $request): View
     {
         $trackedApplication = null;
+        $trackThrottled = false;
         $trackRef = trim((string) $request->query('track', ''));
         if ($trackRef !== '') {
-            $trackedApplication = Application::with('category')
-                ->where('reference', strtoupper($trackRef))
-                ->first();
+            $rateKey = 'membership-track:'.($request->ip() ?: 'unknown');
+            if (RateLimiter::tooManyAttempts($rateKey, 15)) {
+                $trackThrottled = true;
+            } else {
+                RateLimiter::hit($rateKey, 60);
+                $trackedApplication = Application::with('category')
+                    ->where('reference', strtoupper($trackRef))
+                    ->first();
+            }
         }
 
         return view('public.membership', [
@@ -90,6 +101,7 @@ class PublicSiteController extends Controller
             'faqs' => Faq::where('is_published', true)->where('category', 'membership')->orderBy('sort_order')->get(),
             'trackRef' => $trackRef,
             'trackedApplication' => $trackedApplication,
+            'trackThrottled' => $trackThrottled,
         ]);
     }
 
@@ -289,6 +301,50 @@ class PublicSiteController extends Controller
         }
 
         return view('public.resource-show', ['resource' => $resource]);
+    }
+
+    public function resourceDownload(Request $request, string $slug): StreamedResponse
+    {
+        $resource = TechnicalResource::where('slug', $slug)->firstOrFail();
+        $user = $request->user();
+        $canManage = $user?->can('resources.manage') || $user?->can('resources.approve_safety');
+
+        // Enforce technical approval before public/member download
+        $isApprovedAndPublished = $resource->review_status === 'approved' && $resource->published_at !== null;
+        if (! $isApprovedAndPublished && ! $canManage) {
+            abort(403, 'This technical resource has not been approved for download.');
+        }
+
+        // Enforce members-only active membership authorization
+        if ($resource->access_level === 'members_only' && ! ($user?->isActiveMember() || $canManage)) {
+            abort(403, 'This technical resource download is restricted to active registered ABSID members.');
+        }
+
+        if (empty($resource->file_path)) {
+            abort(404, 'No downloadable document is attached to this technical resource.');
+        }
+
+        $disk = null;
+        if (Storage::disk('private')->exists($resource->file_path)) {
+            $disk = 'private';
+        } elseif (Storage::disk('public')->exists($resource->file_path)) {
+            $disk = 'public';
+        }
+
+        if ($disk === null) {
+            abort(404, 'The requested technical resource file could not be located.');
+        }
+
+        $safeName = (Str::slug($resource->title) ?: 'absid-technical-resource').'.pdf';
+        $headers = [
+            'Content-Type' => 'application/pdf',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+        if ($resource->access_level === 'members_only' || ! $isApprovedAndPublished) {
+            $headers['Cache-Control'] = 'private, no-store, max-age=0';
+        }
+
+        return Storage::disk($disk)->download($resource->file_path, $safeName, $headers);
     }
 
     public function newsIndex(Request $request): View

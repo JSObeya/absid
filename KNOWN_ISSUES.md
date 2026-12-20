@@ -1,6 +1,6 @@
 # Known Issues, Assumptions & Pending Association Decisions
 
-**Last Updated:** 2026-12-18 (Post-Implementation Audit 02)
+**Last Updated:** 2026-12-20 (Audit 03A — Release `v1.2.0`)
 
 ## 1. Pending Association Governance Approvals (Required Before Public Launch)
 
@@ -18,3 +18,6 @@
 - **No Node.js on Hostinger:** Compiled Vite production assets (`public/build`) are built locally (`npm run build`) and synced cleanly via `scripts/push-and-deploy.ps1` and `scripts/deploy.sh`.
 - **Automated Chrome Screenshot Capture:** Host Chrome remote debugging (`DevToolsActivePort`) was inactive during Audit 02; enable `chrome://inspect/#remote-debugging` if automated browser screenshots are desired alongside manual UAT.
 - **SMS / WhatsApp & Malware Scanning:** SMS/WhatsApp channels are disabled until credentials & opt-in consent are supplied; ClamAV malware scanning requires VPS infrastructure (strict MIME, magic-byte `finfo`, extension allowlist, double-extension rejection, size limits, and private non-executable storage isolation are enforced on shared hosting).
+- **Optional Admin 2FA Enforcement (`REQUIRE_ADMIN_2FA`):** Currently set to `false` on Hostinger per owner instruction so users/admins may log in with passwords alone until ready; all hardened 2FA protections (Audit 03A) immediately protect any enrolled account and become mandatory for admins whenever `REQUIRE_ADMIN_2FA=true` is toggled on.
+- **CSP `'unsafe-inline'`/`'unsafe-eval'`:** Currently retained for Alpine.js/Livewire compatibility; strict nonce-based CSP migration is tracked as a future hardening enhancement.
+- **Hostinger Queue Processing:** With `PortalEventNotification` now implementing `ShouldQueue` (`$afterCommit = true`), ensure Hostinger's `schedule:run` cron job is active so queued database notifications drain reliably every minute.

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\MembershipStatus;
 use App\Exceptions\WorkflowException;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\AuthorizedSignatory;
 use App\Models\DirectoryListing;
 use App\Models\DocumentTemplate;
@@ -111,12 +112,39 @@ class MemberAndDocumentAdminController extends Controller
     {
         abort_unless($request->user()->can('certificates.issue') || $request->user()->can('certificates.approve_templates'), 403);
 
+        $readiness = $this->certificates->getDocumentReadinessReport();
+
+        $pendingMembers = Member::with(['category', 'activeCertificate', 'activeIdCard'])
+            ->where('status', MembershipStatus::Active->value)
+            ->where(function ($q) {
+                $q->whereDoesntHave('activeCertificate')
+                    ->orWhereDoesntHave('activeIdCard');
+            })
+            ->latest('registered_at')
+            ->paginate(10, ['*'], 'pending_page')
+            ->withQueryString();
+
+        $activeMembers = Member::with(['category', 'activeCertificate', 'activeIdCard'])
+            ->where('status', MembershipStatus::Active->value)
+            ->orderBy('display_name')
+            ->paginate(15, ['*'], 'members_page')
+            ->withQueryString();
+
+        $signatoryHistory = AuditLog::with('actor')
+            ->where('event', 'like', 'signatory.%')
+            ->latest('created_at')
+            ->limit(15)
+            ->get();
+
         return view('admin.certificates.index', [
             'templates' => DocumentTemplate::orderBy('type')->get(),
-            'signatories' => AuthorizedSignatory::orderBy('sort_order')->get(),
-            'certificates' => MembershipCertificate::with(['member.category'])->latest('issued_at')->paginate(15),
-            'activeMembers' => Member::where('status', MembershipStatus::Active->value)->orderBy('display_name')->get(),
-            'canIssueProduction' => $this->certificates->canIssueProductionDocuments(),
+            'signatories' => AuthorizedSignatory::orderByDesc('is_active')->orderBy('sort_order')->get(),
+            'signatoryHistory' => $signatoryHistory,
+            'certificates' => MembershipCertificate::with(['member.category'])->latest('issued_at')->paginate(15, ['*'], 'certs_page')->withQueryString(),
+            'pendingMembers' => $pendingMembers,
+            'activeMembers' => $activeMembers,
+            'readiness' => $readiness,
+            'canIssueProduction' => $readiness['certificate_ready'] || $readiness['id_card_individual_ready'] || $readiness['id_card_business_ready'],
         ]);
     }
 
@@ -143,6 +171,7 @@ class MemberAndDocumentAdminController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'title' => ['required', 'string', 'max:150'],
             'signature' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'seal' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
             'is_approved' => ['nullable', 'boolean'],
         ]);
 
@@ -152,20 +181,105 @@ class MemberAndDocumentAdminController extends Controller
             $sigPath = $stored['path'];
         }
 
+        $sealPath = null;
+        if ($request->hasFile('seal')) {
+            $storedSeal = $this->privateFiles->store($request->file('seal'), 'signatories/seals', ['image/png', 'image/jpeg'], 2048);
+            $sealPath = $storedSeal['path'];
+        }
+
         $approved = $request->boolean('is_approved');
         $sig = AuthorizedSignatory::create([
-            'name' => $validated['name'],
-            'title' => $validated['title'],
+            'name' => trim($validated['name']),
+            'title' => trim($validated['title']),
             'signature_path' => $sigPath,
+            'seal_path' => $sealPath,
             'is_approved' => $approved,
             'approved_by' => $approved ? $request->user()->id : null,
             'approved_at' => $approved ? now() : null,
             'is_active' => true,
         ]);
 
-        $this->audit->log('signatory.created', $sig, null, ['name' => $sig->name, 'approved' => $approved], $request->user());
+        $this->audit->log('signatory.created', $sig, null, [
+            'name' => $sig->name,
+            'title' => $sig->title,
+            'has_signature' => $sigPath !== null,
+            'has_seal' => $sealPath !== null,
+            'approved' => $approved,
+        ], $request->user());
 
         return back()->with('success', 'Authorized signatory saved in private storage.');
+    }
+
+    public function updateSignatory(Request $request, AuthorizedSignatory $signatory): RedirectResponse
+    {
+        abort_unless($request->user()->can('certificates.approve_templates'), 403);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'title' => ['required', 'string', 'max:150'],
+            'signature' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'seal' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'reapprove' => ['nullable', 'boolean'],
+        ]);
+
+        $old = [
+            'name' => $signatory->name,
+            'title' => $signatory->title,
+            'is_approved' => $signatory->is_approved,
+            'has_signature' => ! empty($signatory->signature_path),
+            'has_seal' => ! empty($signatory->seal_path),
+        ];
+
+        $updates = [
+            'name' => trim($validated['name']),
+            'title' => trim($validated['title']),
+        ];
+
+        if ($request->hasFile('signature')) {
+            $stored = $this->privateFiles->store($request->file('signature'), 'signatories', ['image/png', 'image/jpeg'], 2048);
+            $updates['signature_path'] = $stored['path'];
+        }
+
+        if ($request->hasFile('seal')) {
+            $storedSeal = $this->privateFiles->store($request->file('seal'), 'signatories/seals', ['image/png', 'image/jpeg'], 2048);
+            $updates['seal_path'] = $storedSeal['path'];
+        }
+
+        if ($request->boolean('reapprove')) {
+            $updates['is_approved'] = true;
+            $updates['approved_by'] = $request->user()->id;
+            $updates['approved_at'] = now();
+        }
+
+        $signatory->update($updates);
+
+        $this->audit->log('signatory.updated', $signatory, $old, [
+            'name' => $signatory->name,
+            'title' => $signatory->title,
+            'is_approved' => $signatory->is_approved,
+            'signature_replaced' => $request->hasFile('signature'),
+            'seal_replaced' => $request->hasFile('seal'),
+        ], $request->user());
+
+        return back()->with('success', "Signatory [{$signatory->name}] updated and version change audited.");
+    }
+
+    public function toggleSignatoryActive(Request $request, AuthorizedSignatory $signatory): RedirectResponse
+    {
+        abort_unless($request->user()->can('certificates.approve_templates'), 403);
+
+        $old = ['is_active' => $signatory->is_active];
+        $nextActive = ! $signatory->is_active;
+        $signatory->update(['is_active' => $nextActive]);
+
+        $this->audit->log($nextActive ? 'signatory.reactivated' : 'signatory.deactivated', $signatory, $old, [
+            'name' => $signatory->name,
+            'is_active' => $nextActive,
+        ], $request->user());
+
+        return back()->with('success', $nextActive
+            ? "Signatory [{$signatory->name}] reactivated."
+            : "Signatory [{$signatory->name}] deactivated (historical certificates remain preserved).");
     }
 
     public function approveSignatory(Request $request, AuthorizedSignatory $signatory): RedirectResponse
@@ -195,16 +309,45 @@ class MemberAndDocumentAdminController extends Controller
     {
         abort_unless($request->user()->can('certificates.issue'), 403);
 
-        $reissue = $request->boolean('reissue');
+        $validated = $request->validate([
+            'target' => ['nullable', 'in:all,certificate,id_card'],
+            'reissue' => ['nullable', 'boolean'],
+        ]);
 
-        try {
-            $this->certificates->issueCertificate($member, $request->user(), $reissue);
-            $this->certificates->issueIdCard($member, $request->user(), $reissue);
-        } catch (WorkflowException $e) {
-            return back()->with('error', $e->getMessage());
+        $target = $validated['target'] ?? 'all';
+        $reissue = $request->boolean('reissue');
+        $issued = [];
+        $errors = [];
+
+        if (in_array($target, ['all', 'certificate'], true)) {
+            try {
+                $this->certificates->issueCertificate($member, $request->user(), $reissue);
+                $issued[] = 'Certificate';
+            } catch (WorkflowException $e) {
+                $errors[] = 'Certificate: '.$e->getMessage();
+            }
         }
 
-        return back()->with('success', "Certificate and ID Card issued for {$member->registration_number}.");
+        if (in_array($target, ['all', 'id_card'], true)) {
+            try {
+                $this->certificates->issueIdCard($member, $request->user(), $reissue);
+                $issued[] = 'ID Card';
+            } catch (WorkflowException $e) {
+                $errors[] = 'ID Card: '.$e->getMessage();
+            }
+        }
+
+        if ($issued === [] && $errors !== []) {
+            return back()->with('error', implode(' | ', $errors));
+        }
+
+        if ($errors !== []) {
+            return back()
+                ->with('success', implode(' & ', $issued)." issued for {$member->registration_number}.")
+                ->with('warning', 'Pending document(s): '.implode(' | ', $errors));
+        }
+
+        return back()->with('success', implode(' and ', $issued)." issued for {$member->registration_number}.");
     }
 
     public function revokeCertificate(Request $request, MembershipCertificate $certificate): RedirectResponse

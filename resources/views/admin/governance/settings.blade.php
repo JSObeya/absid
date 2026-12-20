@@ -46,8 +46,9 @@
         <h2 class="font-bold text-base mb-3">Governance, Registration Format &amp; Bank Transfer Instructions</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div>
-                <label class="block text-xs font-medium mb-1">Registration Number Format</label>
-                <input type="text" name="reg_number_format" value="{{ $settings['reg_number_format']->value ?? 'ABSID/{CODE}/{YYYY}/{SEQ}' }}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 font-mono">
+                <label class="block text-xs font-medium mb-1">Registration Number Format (must include <code>{SEQ}</code>)</label>
+                <input type="text" name="reg_number_format" value="{{ old('reg_number_format', $settings['reg_number_format']->value ?? 'ABSID/{CODE}/{YYYY}/{SEQ}') }}" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 font-mono">
+                <p class="text-[11px] text-slate-500 mt-1">Allowed placeholders: <code>{CODE}</code>, <code>{YYYY}</code>, <code>{SEQ}</code>. Existing member numbers are never altered.</p>
             </div>
             <div>
                 <label class="block text-xs font-medium mb-1">Official Bank Name (Manual Transfers)</label>
@@ -64,6 +65,10 @@
             <label class="sm:col-span-2 flex items-center gap-2 text-xs font-semibold">
                 <input type="checkbox" name="electronic_endorsement_approved" value="1" @checked(($settings['electronic_endorsement_approved']->value ?? '1') === '1')>
                 Allow approved electronic executive endorsement acknowledgements (in addition to uploaded signed documents)
+            </label>
+            <label class="sm:col-span-2 flex items-center gap-2 text-xs font-semibold">
+                <input type="checkbox" name="require_signatory_asset" value="1" @checked(($settings['require_signatory_asset']->value ?? '0') === '1')>
+                Require uploaded private signature asset on approved signatories before issuing Certificates &amp; ID Cards
             </label>
             <label class="sm:col-span-2 flex items-center gap-2 text-xs font-semibold">
                 <input type="checkbox" name="welfare_enabled" value="1" @checked(($settings['welfare_enabled']->value ?? '0') === '1')>

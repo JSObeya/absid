@@ -11,7 +11,8 @@ class AuditLogService
 {
     private const REDACTED_KEYS = [
         'password', 'password_confirmation', 'two_factor_secret', 'two_factor_recovery_codes',
-        'secret', 'secret_key', 'card_number', 'cvv', 'pin', 'token', 'remember_token',
+        'recovery_code', 'secret', 'secret_key', 'api_key', 'authorization',
+        'card_number', 'cvv', 'pin', 'token', 'remember_token',
     ];
 
     public function log(

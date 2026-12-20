@@ -82,9 +82,17 @@ class TwoFactorService
 
         $codes = $user->two_factor_recovery_codes ?? [];
         $trimmed = strtoupper(trim($input));
-        $index = array_search($trimmed, $codes, true);
-        if ($index !== false) {
-            unset($codes[$index]);
+        $matchedIndex = null;
+
+        foreach ($codes as $idx => $storedCode) {
+            if (is_string($storedCode) && hash_equals(strtoupper($storedCode), $trimmed)) {
+                $matchedIndex = $idx;
+                break;
+            }
+        }
+
+        if ($matchedIndex !== null) {
+            unset($codes[$matchedIndex]);
             $user->two_factor_recovery_codes = array_values($codes);
             $user->save();
 

@@ -53,6 +53,7 @@ class GapClosureVerificationTest extends TestCase
     public function test_def02_flutterwave_callback_and_signed_webhook_verification(): void
     {
         config([
+            'absid.payments.flutterwave.enabled' => true,
             'absid.payments.flutterwave.secret_key' => 'FLWSECK_TEST-123',
             'absid.payments.flutterwave.webhook_hash' => 'flw_secret_hash_xyz',
             'absid.payments.flutterwave.base_url' => 'https://api.flutterwave.com/v3',
@@ -177,9 +178,9 @@ class GapClosureVerificationTest extends TestCase
             'email_notifications' => '0',
         ])->assertRedirect();
         $this->assertSame('Updated Applicant Name', $applicant->fresh()->name);
-        $this->actingAs($applicant)->get(route('account.data-export'))
-            ->assertOk()
-            ->assertHeader('content-type', 'application/json');
+        $this->actingAs($applicant)->post(route('account.data-export.post'), [
+            'current_password' => 'password',
+        ])->assertOk()->assertHeader('content-type', 'application/json');
 
         // DEF-11: Paid training programme generates training_fee invoice for logged-in registrant
         $paidProg = TrainingProgramme::create([

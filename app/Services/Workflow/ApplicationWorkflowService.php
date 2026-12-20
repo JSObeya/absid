@@ -24,6 +24,7 @@ use App\Notifications\PortalEventNotification;
 use App\Services\Finance\InvoiceService;
 use App\Services\Security\AuditLogService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class ApplicationWorkflowService
@@ -86,7 +87,7 @@ class ApplicationWorkflowService
                 'applicant_type' => $application->applicant_type,
             ], $applicant);
 
-            $applicant->notify(new PortalEventNotification(
+            $this->notifySafely($applicant, new PortalEventNotification(
                 'Application Initiated',
                 "Your {$category->name} application ({$application->reference}) has been created. Please pay your non-refundable application fee invoice to proceed.",
                 'View Application',
@@ -159,7 +160,8 @@ class ApplicationWorkflowService
             $this->transition($app, ApplicationStatus::ApplicationFeePaid, $actor, 'Application fee payment verified.');
             $this->transition($app, ApplicationStatus::AwaitingOfficialForm, $actor, 'Queued for official application form issuance by General Secretary.');
 
-            $app->user?->notify(new PortalEventNotification(
+            $app->loadMissing('user');
+            $this->notifySafely($app->user, new PortalEventNotification(
                 'Application Fee Verified',
                 "Your application fee for {$app->reference} has been verified. The General Secretary will issue your official application form shortly.",
                 'Track Application',
@@ -205,7 +207,8 @@ class ApplicationWorkflowService
                 'issued_by' => $officer->id,
             ], $officer);
 
-            $app->user?->notify(new PortalEventNotification(
+            $app->loadMissing('user');
+            $this->notifySafely($app->user, new PortalEventNotification(
                 'Official Application Form Issued',
                 "Your official ABSID application form for {$app->reference} is now open. Complete all required sections and submit.",
                 'Open Application Form',
@@ -342,7 +345,7 @@ class ApplicationWorkflowService
                 'revision' => $app->current_revision,
             ], $applicant);
 
-            $applicant->notify(new PortalEventNotification(
+            $this->notifySafely($applicant, new PortalEventNotification(
                 'Application Submitted',
                 "Your application ({$app->reference}) has been submitted and queued for preliminary screening.",
                 'View Status',
@@ -383,7 +386,8 @@ class ApplicationWorkflowService
 
             if ($outcome === 'cleared') {
                 $this->transition($app, ApplicationStatus::AwaitingExecutiveEndorsements, $officer, 'Preliminary screening cleared; forwarded for two Executive Council endorsements.');
-                $app->user?->notify(new PortalEventNotification(
+                $app->loadMissing('user');
+                $this->notifySafely($app->user, new PortalEventNotification(
                     'Preliminary Screening Cleared',
                     "Your application ({$app->reference}) has cleared preliminary screening and is now awaiting Executive Council endorsements.",
                     'Track Progress',
@@ -396,7 +400,8 @@ class ApplicationWorkflowService
                 }
                 $this->transition($app, ApplicationStatus::CorrectionRequired, $officer, 'Returned to applicant for corrections.');
                 // Confidential internal_notes are intentionally NOT included in applicant notification
-                $app->user?->notify(new PortalEventNotification(
+                $app->loadMissing('user');
+                $this->notifySafely($app->user, new PortalEventNotification(
                     'Action Required: Application Corrections Needed',
                     "Please update and resubmit your application ({$app->reference}). Guidance: {$applicantFeedback}",
                     'Edit Application',
@@ -483,7 +488,8 @@ class ApplicationWorkflowService
             if ($decision === 'endorsed') {
                 if ($validCount === 1 && $app->status === ApplicationStatus::AwaitingExecutiveEndorsements) {
                     $this->transition($app, ApplicationStatus::PartiallyEndorsed, $executive, 'First valid Executive Council endorsement recorded (1 of 2).');
-                    $app->user?->notify(new PortalEventNotification(
+                    $app->loadMissing('user');
+                    $this->notifySafely($app->user, new PortalEventNotification(
                         'Endorsement Progress (1 of 2)',
                         "Your application ({$app->reference}) has received 1 of 2 required Executive Council endorsements.",
                         'View Status',
@@ -496,7 +502,8 @@ class ApplicationWorkflowService
                     }
                     $this->transition($app, ApplicationStatus::FullyEndorsed, $executive, 'Two distinct Executive Council endorsements recorded (2 of 2).');
                     $this->transition($app, ApplicationStatus::AwaitingExecutiveCouncilDecision, $executive, 'Queued for formal Executive Council approval review (endorsements do not auto-approve).');
-                    $app->user?->notify(new PortalEventNotification(
+                    $app->loadMissing('user');
+                    $this->notifySafely($app->user, new PortalEventNotification(
                         'Endorsements Complete — Awaiting Council Review',
                         "Your application ({$app->reference}) has received both required Executive Council endorsements and is now queued for Executive Council review.",
                         'View Status',
@@ -562,7 +569,8 @@ class ApplicationWorkflowService
             if ($decision === 'approved') {
                 if ($app->category->requires_general_body_conferral) {
                     $this->transition($app, ApplicationStatus::AwaitingGeneralBodyConferral, $officer, 'Executive Council cleared Honorary nomination; awaiting General Body conferral resolution.');
-                    $app->user?->notify(new PortalEventNotification(
+                    $app->loadMissing('user');
+                    $this->notifySafely($app->user, new PortalEventNotification(
                         'Awaiting General Body Conferral',
                         "Your Honorary Membership nomination ({$app->reference}) has cleared Executive Council review and awaits General Body conferral.",
                         'View Status',
@@ -576,7 +584,8 @@ class ApplicationWorkflowService
                     $this->transition($app, ApplicationStatus::AwaitingRegistrationFee, $officer, 'One-time registration fee invoice generated.');
                     $this->invoiceService->createRegistrationFeeInvoice($app);
 
-                    $app->user?->notify(new PortalEventNotification(
+                    $app->loadMissing('user');
+                    $this->notifySafely($app->user, new PortalEventNotification(
                         'Application Approved — Registration Fee Ready',
                         "Congratulations! Your ABSID membership application ({$app->reference}) has been approved by the Executive Council. Please pay your one-time ₦10,000 registration fee to complete registration.",
                         'Pay Registration Fee',
@@ -588,7 +597,8 @@ class ApplicationWorkflowService
                 $app->rejected_at = now();
                 $app->save();
                 $this->transition($app, ApplicationStatus::Rejected, $officer, 'Application rejected by Executive Council.');
-                $app->user?->notify(new PortalEventNotification(
+                $app->loadMissing('user');
+                $this->notifySafely($app->user, new PortalEventNotification(
                     'Application Decision Notice',
                     "Your ABSID membership application ({$app->reference}) was not approved by the Executive Council.",
                     'View Details',
@@ -651,7 +661,8 @@ class ApplicationWorkflowService
                 $this->transition($app, ApplicationStatus::AwaitingRegistrationFee, $officer, 'One-time registration fee invoice generated following General Body conferral.');
                 $this->invoiceService->createRegistrationFeeInvoice($app);
 
-                $app->user?->notify(new PortalEventNotification(
+                $app->loadMissing('user');
+                $this->notifySafely($app->user, new PortalEventNotification(
                     'Honorary Membership Conferred',
                     "General Body conferral ({$meetingReference}) has been recorded for {$app->reference}. You may now complete your one-time registration fee.",
                     'View Invoice',
@@ -730,6 +741,25 @@ class ApplicationWorkflowService
             'reason' => $reason,
             'metadata' => $metadata,
         ]);
+    }
+
+    private function notifySafely(?User $user, PortalEventNotification $notification): void
+    {
+        if (! $user) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($user, $notification) {
+            try {
+                $user->notify($notification);
+            } catch (\Throwable $e) {
+                Log::warning('Workflow notification dispatch failed after commit (state preserved).', [
+                    'user_id' => $user->id,
+                    'title' => $notification->title,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     private function generateApplicationReference(): string

@@ -137,16 +137,25 @@ class FinanceAdminController extends Controller
     {
         abort_unless($request->user()->can('finance.view'), 403);
 
-        $payments = Payment::with(['invoice', 'user', 'receipt'])->latest()->get();
+        $payments = Payment::with(['invoice.application.category', 'user', 'receipt'])
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->when($request->query('provider'), fn ($q, $p) => $q->where('provider', $p))
+            ->when($request->query('type'), fn ($q, $t) => $q->whereHas('invoice', fn ($iq) => $iq->where('invoice_type', $t)))
+            ->when($request->query('category_id'), fn ($q, $c) => $q->whereHas('invoice.application', fn ($aq) => $aq->where('membership_category_id', (int) $c)))
+            ->when($request->query('from'), fn ($q, $d) => $q->whereDate('created_at', '>=', $d))
+            ->when($request->query('to'), fn ($q, $d) => $q->whereDate('created_at', '<=', $d))
+            ->latest()
+            ->get();
 
         return response()->streamDownload(function () use ($payments) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Payment Reference', 'Invoice Number', 'Type', 'Payer', 'Provider', 'Amount (NGN)', 'Currency', 'Status', 'Receipt Number', 'Verified At']);
+            fputcsv($out, ['Payment Reference', 'Invoice Number', 'Type', 'Category', 'Payer', 'Provider', 'Amount (NGN)', 'Currency', 'Status', 'Receipt Number', 'Verified At']);
             foreach ($payments as $p) {
                 fputcsv($out, [
                     $p->reference,
                     $p->invoice?->invoice_number,
                     $p->invoice?->invoice_type?->label(),
+                    $p->invoice?->application?->category?->name,
                     $p->user?->name,
                     $p->provider->label(),
                     number_format($p->amount_kobo / 100, 2, '.', ''),

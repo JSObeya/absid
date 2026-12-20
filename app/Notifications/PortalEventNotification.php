@@ -3,12 +3,17 @@
 namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
-class PortalEventNotification extends Notification
+class PortalEventNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    public int $tries = 3;
 
     public function __construct(
         public readonly string $title,
@@ -16,7 +21,17 @@ class PortalEventNotification extends Notification
         public readonly ?string $actionLabel = null,
         public readonly ?string $actionUrl = null,
         public readonly string $category = 'general'
-    ) {}
+    ) {
+        $this->afterCommit();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return [15, 60, 180];
+    }
 
     public function via(object $notifiable): array
     {
@@ -52,5 +67,14 @@ class PortalEventNotification extends Notification
             'action_url' => $this->actionUrl,
             'category' => $this->category,
         ];
+    }
+
+    public function failed(Throwable $exception): void
+    {
+        Log::error('Queued PortalEventNotification delivery failed after retries.', [
+            'title' => $this->title,
+            'category' => $this->category,
+            'error' => $exception->getMessage(),
+        ]);
     }
 }

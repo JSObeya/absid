@@ -222,7 +222,19 @@ class ApplicationAdminController extends Controller
     {
         abort_unless($request->user()->can('applications.view_all'), 403);
 
-        $apps = Application::with(['user', 'category', 'profile'])->latest()->get();
+        $apps = Application::with(['user', 'category', 'profile'])
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->when($request->query('category_id'), fn ($q, $c) => $q->where('membership_category_id', (int) $c))
+            ->when($request->query('from'), fn ($q, $d) => $q->whereDate('created_at', '>=', $d))
+            ->when($request->query('to'), fn ($q, $d) => $q->whereDate('created_at', '<=', $d))
+            ->when($request->query('q'), function ($q, $term) {
+                $q->where(function ($sub) use ($term) {
+                    $sub->where('reference', 'like', "%{$term}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%"));
+                });
+            })
+            ->latest()
+            ->get();
 
         return response()->streamDownload(function () use ($apps) {
             $out = fopen('php://output', 'w');

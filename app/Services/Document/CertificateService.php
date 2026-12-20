@@ -17,6 +17,7 @@ use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QRMarkupSVG;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -27,18 +28,105 @@ class CertificateService
         private readonly AuditLogService $audit
     ) {}
 
-    public function canIssueProductionDocuments(): bool
+    public function requiresSignatoryAssets(): bool
     {
-        $hasApprovedCertTpl = DocumentTemplate::where('type', 'certificate')
+        return (bool) SystemSetting::getValue('require_signatory_asset', false);
+    }
+
+    /**
+     * @return Collection<int, AuthorizedSignatory>
+     */
+    public function getEligibleSignatories(): Collection
+    {
+        $signatories = AuthorizedSignatory::where('is_approved', true)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        if (! $this->requiresSignatoryAssets()) {
+            return $signatories;
+        }
+
+        return $signatories->filter(
+            fn (AuthorizedSignatory $s) => ! empty($s->signature_path) && Storage::disk('private')->exists($s->signature_path)
+        )->values();
+    }
+
+    public function hasApprovedSignatory(): bool
+    {
+        return $this->getEligibleSignatories()->isNotEmpty();
+    }
+
+    public function hasApprovedTemplate(string $type): bool
+    {
+        return DocumentTemplate::where('type', $type)
             ->where('is_approved', true)
             ->where('is_active', true)
             ->exists();
+    }
 
-        $hasApprovedSignatory = AuthorizedSignatory::where('is_approved', true)
-            ->where('is_active', true)
-            ->exists();
+    public function isCertificateReady(): bool
+    {
+        return $this->hasApprovedTemplate('certificate') && $this->hasApprovedSignatory();
+    }
 
-        return $hasApprovedCertTpl && $hasApprovedSignatory;
+    public function isIdCardReady(string $applicantType = 'individual'): bool
+    {
+        if (! $this->hasApprovedSignatory()) {
+            return false;
+        }
+
+        if ($applicantType === 'business') {
+            return $this->hasApprovedTemplate('id_card_business') || $this->hasApprovedTemplate('id_card');
+        }
+
+        return $this->hasApprovedTemplate('id_card');
+    }
+
+    /**
+     * Returns true only when BOTH certificate and standard ID card issuance are ready.
+     */
+    public function canIssueProductionDocuments(): bool
+    {
+        return $this->isCertificateReady() && $this->isIdCardReady('individual');
+    }
+
+    /**
+     * Detailed independent readiness report for the administrative document console.
+     *
+     * @return array{
+     *   certificate_template_approved: bool,
+     *   id_card_individual_template_approved: bool,
+     *   id_card_business_template_approved: bool,
+     *   id_card_business_uses_fallback: bool,
+     *   approved_signatories_count: int,
+     *   require_signatory_asset: bool,
+     *   signatory_ready: bool,
+     *   certificate_ready: bool,
+     *   id_card_individual_ready: bool,
+     *   id_card_business_ready: bool
+     * }
+     */
+    public function getDocumentReadinessReport(): array
+    {
+        $certTpl = $this->hasApprovedTemplate('certificate');
+        $indIdTpl = $this->hasApprovedTemplate('id_card');
+        $bizIdTpl = $this->hasApprovedTemplate('id_card_business');
+        $eligibleSignatories = $this->getEligibleSignatories();
+        $sigReady = $eligibleSignatories->isNotEmpty();
+
+        return [
+            'certificate_template_approved' => $certTpl,
+            'id_card_individual_template_approved' => $indIdTpl,
+            'id_card_business_template_approved' => $bizIdTpl,
+            'id_card_business_uses_fallback' => ! $bizIdTpl && $indIdTpl,
+            'approved_signatories_count' => $eligibleSignatories->count(),
+            'require_signatory_asset' => $this->requiresSignatoryAssets(),
+            'signatory_ready' => $sigReady,
+            'certificate_ready' => $certTpl && $sigReady,
+            'id_card_individual_ready' => $indIdTpl && $sigReady,
+            'id_card_business_ready' => ($bizIdTpl || $indIdTpl) && $sigReady,
+        ];
     }
 
     public function issueCertificate(Member $member, ?User $issuer = null, bool $isReissue = false): MembershipCertificate
@@ -57,13 +145,12 @@ class CertificateService
             throw new WorkflowException('Production certificate issuance is locked until an approved certificate template is configured.');
         }
 
-        $signatories = AuthorizedSignatory::where('is_approved', true)
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->get();
+        $signatories = $this->getEligibleSignatories();
 
         if ($signatories->isEmpty()) {
-            throw new WorkflowException('Production certificate issuance is locked until at least one approved authorized signatory is configured.');
+            throw new WorkflowException($this->requiresSignatoryAssets()
+                ? 'Production certificate issuance is locked until at least one approved active signatory with a private signature image is configured.'
+                : 'Production certificate issuance is locked until at least one approved authorized signatory is configured.');
         }
 
         return DB::transaction(function () use ($member, $template, $signatories, $issuer, $isReissue) {
@@ -161,9 +248,11 @@ class CertificateService
             throw new WorkflowException('ID card issuance is locked until an approved ID card template is configured.');
         }
 
-        $signatory = AuthorizedSignatory::where('is_approved', true)->where('is_active', true)->orderBy('sort_order')->first();
+        $signatory = $this->getEligibleSignatories()->first();
         if (! $signatory) {
-            throw new WorkflowException('ID card issuance requires at least one approved authorized signatory.');
+            throw new WorkflowException($this->requiresSignatoryAssets()
+                ? 'ID card issuance requires at least one approved active signatory with a private signature image.'
+                : 'ID card issuance requires at least one approved authorized signatory.');
         }
 
         return DB::transaction(function () use ($member, $template, $signatory, $issuer, $isReissue) {
@@ -207,7 +296,7 @@ class CertificateService
                 ],
             ]);
 
-            $this->audit->log('id_card.issued', $card, null, [
+            $this->audit->log($isReissue ? 'id_card.reissued' : 'id_card.issued', $card, null, [
                 'member_id' => $member->id,
                 'card_number' => $cardNumber,
                 'version' => $version,
@@ -277,7 +366,7 @@ class CertificateService
         $regNo = e($card->snapshot['registration_number'] ?? $card->member->registration_number);
         $cardNo = e($card->card_number);
         $issued = e($card->issued_at->timezone(config('absid.display_timezone', 'Africa/Lagos'))->format('d M Y'));
-        $spec = e(\Illuminate\Support\Str::limit((string) ($card->snapshot['specialization'] ?? ''), 44));
+        $spec = e(Str::limit((string) ($card->snapshot['specialization'] ?? ''), 44));
 
         return <<<SVG
 <?xml version="1.0" encoding="UTF-8"?>
@@ -322,7 +411,6 @@ SVG;
             return null;
         }
 
-        // Check by certificate verification token
         $cert = MembershipCertificate::with(['member.category'])
             ->where('verification_token', $clean)
             ->orWhere('certificate_number', $clean)
@@ -332,7 +420,6 @@ SVG;
             return $this->formatPublicVerificationPayload($cert->member, $cert);
         }
 
-        // Check by ID card verification token
         $card = MembershipIdCard::with(['member.category', 'member.activeCertificate'])
             ->where('verification_token', $clean)
             ->orWhere('card_number', $clean)
@@ -342,7 +429,6 @@ SVG;
             return $this->formatPublicVerificationPayload($card->member, $card->member->activeCertificate, $card);
         }
 
-        // Check by registration number
         $member = Member::with(['category', 'activeCertificate'])
             ->where('registration_number', strtoupper($clean))
             ->first();

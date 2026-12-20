@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class PaymentController extends Controller
@@ -24,7 +25,15 @@ class PaymentController extends Controller
 
     public function initiateOnline(Request $request, Invoice $invoice): RedirectResponse
     {
-        $provider = PaymentProvider::tryFrom((string) $request->input('provider', 'paystack')) ?? PaymentProvider::Paystack;
+        $rawProvider = $request->input('provider');
+        $provider = null;
+
+        if ($rawProvider !== null && trim((string) $rawProvider) !== '') {
+            $provider = PaymentProvider::tryFrom(strtolower(trim((string) $rawProvider)));
+            if (! $provider || ! in_array($provider, [PaymentProvider::Paystack, PaymentProvider::Flutterwave], true)) {
+                return back()->with('error', 'The requested payment provider is invalid or unsupported.');
+            }
+        }
 
         try {
             $result = $this->payments->initiateOnlinePayment($invoice, $request->user(), $provider);
@@ -88,16 +97,35 @@ class PaymentController extends Controller
 
     public function callback(Request $request, string $provider): RedirectResponse
     {
+        $resolvedProvider = PaymentProvider::tryFrom(strtolower(trim($provider)));
+        if (! $resolvedProvider || ! in_array($resolvedProvider, [PaymentProvider::Paystack, PaymentProvider::Flutterwave], true)) {
+            return redirect()->route('member.invoices.index')->with('error', 'Unsupported payment callback provider.');
+        }
+
+        if (! (bool) config("absid.payments.{$resolvedProvider->value}.enabled", false)) {
+            return redirect()->route('member.invoices.index')->with('error', "{$resolvedProvider->label()} payments are currently disabled.");
+        }
+
         $reference = (string) ($request->query('reference') ?: $request->query('tx_ref', ''));
         if ($reference === '') {
             return redirect()->route('member.invoices.index')->with('error', 'Missing payment reference.');
         }
 
-        if ($provider === 'paystack') {
+        if ($resolvedProvider === PaymentProvider::Paystack) {
             $secret = (string) config('absid.payments.paystack.secret_key');
-            $res = Http::withToken($secret)
-                ->timeout(15)
-                ->get(rtrim((string) config('absid.payments.paystack.base_url'), '/').'/transaction/verify/'.urlencode($reference));
+            if ($secret === '' || str_contains(strtolower($secret), 'placeholder')) {
+                return redirect()->route('member.invoices.index')->with('error', 'Paystack verification credentials are not configured.');
+            }
+
+            try {
+                $res = Http::withToken($secret)
+                    ->timeout(15)
+                    ->get(rtrim((string) config('absid.payments.paystack.base_url'), '/').'/transaction/verify/'.urlencode($reference));
+            } catch (\Throwable $e) {
+                Log::error('Paystack callback verification HTTP error.', ['reference' => $reference, 'error' => $e->getMessage()]);
+
+                return redirect()->route('member.invoices.index')->with('error', 'Could not reach Paystack to verify payment. Please try again shortly.');
+            }
 
             if (! $res->successful() || ! data_get($res->json(), 'status')) {
                 return redirect()->route('member.invoices.index')->with('error', 'Server-side payment verification with Paystack failed.');
@@ -118,40 +146,43 @@ class PaymentController extends Controller
             return redirect()->route('member.dashboard')->with('success', 'Payment verified on server successfully!');
         }
 
-        if ($provider === 'flutterwave') {
-            $transactionId = (string) $request->query('transaction_id', '');
-            $secret = (string) config('absid.payments.flutterwave.secret_key');
-            if ($transactionId === '' || $secret === '') {
-                return redirect()->route('member.invoices.index')->with('error', 'Missing Flutterwave transaction verification parameters.');
-            }
+        // Flutterwave callback
+        $transactionId = (string) $request->query('transaction_id', '');
+        $secret = (string) config('absid.payments.flutterwave.secret_key');
+        if ($transactionId === '' || $secret === '' || str_contains(strtolower($secret), 'placeholder')) {
+            return redirect()->route('member.invoices.index')->with('error', 'Missing Flutterwave transaction verification parameters or credentials.');
+        }
 
+        try {
             $res = Http::withToken($secret)
                 ->timeout(15)
                 ->get(rtrim((string) config('absid.payments.flutterwave.base_url'), '/').'/transactions/'.urlencode($transactionId).'/verify');
+        } catch (\Throwable $e) {
+            Log::error('Flutterwave callback verification HTTP error.', ['reference' => $reference, 'error' => $e->getMessage()]);
 
-            if (! $res->successful() || data_get($res->json(), 'status') !== 'success') {
-                return redirect()->route('member.invoices.index')->with('error', 'Server-side payment verification with Flutterwave failed.');
-            }
-
-            $txRef = (string) data_get($res->json(), 'data.tx_ref', $reference);
-            $amountNgn = (float) data_get($res->json(), 'data.amount', 0);
-
-            try {
-                $this->payments->verifyFromGatewayPayload($txRef, [
-                    'status' => (string) data_get($res->json(), 'data.status'),
-                    'amount_kobo' => (int) round($amountNgn * 100),
-                    'currency' => (string) data_get($res->json(), 'data.currency'),
-                    'provider_reference' => (string) data_get($res->json(), 'data.flw_ref', $transactionId),
-                    'raw' => $res->json(),
-                ], PaymentProvider::Flutterwave, $request->user());
-            } catch (WorkflowException $e) {
-                return redirect()->route('member.invoices.index')->with('error', $e->getMessage());
-            }
-
-            return redirect()->route('member.dashboard')->with('success', 'Flutterwave payment verified on server successfully!');
+            return redirect()->route('member.invoices.index')->with('error', 'Could not reach Flutterwave to verify payment. Please try again shortly.');
         }
 
-        return redirect()->route('member.invoices.index')->with('info', 'Payment callback received; awaiting server verification.');
+        if (! $res->successful() || data_get($res->json(), 'status') !== 'success') {
+            return redirect()->route('member.invoices.index')->with('error', 'Server-side payment verification with Flutterwave failed.');
+        }
+
+        $txRef = (string) data_get($res->json(), 'data.tx_ref', $reference);
+        $amountNgn = (float) data_get($res->json(), 'data.amount', 0);
+
+        try {
+            $this->payments->verifyFromGatewayPayload($txRef, [
+                'status' => (string) data_get($res->json(), 'data.status'),
+                'amount_kobo' => (int) round($amountNgn * 100),
+                'currency' => (string) data_get($res->json(), 'data.currency'),
+                'provider_reference' => (string) data_get($res->json(), 'data.flw_ref', $transactionId),
+                'raw' => $res->json(),
+            ], PaymentProvider::Flutterwave, $request->user());
+        } catch (WorkflowException $e) {
+            return redirect()->route('member.invoices.index')->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('member.dashboard')->with('success', 'Flutterwave payment verified on server successfully!');
     }
 
     public function paystackWebhook(Request $request): JsonResponse
