@@ -28,6 +28,21 @@
             <textarea name="body" rows="4" required placeholder="Article body (HTML is automatically sanitized against XSS)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"></textarea>
             <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2 text-sm">Save Article</button>
         </form>
+        @if($posts->isNotEmpty())
+            <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                @foreach($posts->take(8) as $p)
+                    <div class="py-2 flex items-center justify-between gap-2">
+                        <span class="truncate"><strong>{{ $p->title }}</strong> <span class="text-slate-500">({{ $p->status }})</span></span>
+                        @if($p->status !== 'published' && auth()->user()->can('cms.publish'))
+                            <form method="POST" action="{{ route('admin.cms.posts.publish', $p) }}">
+                                @csrf
+                                <button type="submit" class="rounded bg-emerald-600 text-white px-2.5 py-1 font-semibold">Publish</button>
+                            </form>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 
     {{-- Create / Edit CMS Page --}}
@@ -46,6 +61,21 @@
             <textarea name="body" rows="4" required placeholder="Page body (XSS-sanitized)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"></textarea>
             <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2 text-sm">Save CMS Page</button>
         </form>
+        @if($pages->isNotEmpty())
+            <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                @foreach($pages->take(8) as $pg)
+                    <div class="py-2 flex items-center justify-between gap-2">
+                        <span class="truncate"><strong>{{ $pg->title }}</strong> <span class="font-mono text-slate-500">(/p/{{ $pg->slug }} &bull; {{ $pg->status }})</span></span>
+                        @if($pg->status !== 'published' && auth()->user()->can('cms.publish'))
+                            <form method="POST" action="{{ route('admin.cms.pages.publish', $pg) }}">
+                                @csrf
+                                <button type="submit" class="rounded bg-emerald-600 text-white px-2.5 py-1 font-semibold">Publish</button>
+                            </form>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 
     {{-- Member Announcements --}}
@@ -112,6 +142,23 @@
                 <textarea name="answer" rows="2" required placeholder="Answer" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"></textarea>
                 <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-4 py-1.5">Save FAQ</button>
             </form>
+            @if($faqs->isNotEmpty())
+                <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                    @foreach($faqs->take(8) as $fq)
+                        <div class="py-1.5 flex items-center justify-between gap-2">
+                            <span class="truncate">{{ $fq->question }}</span>
+                            @can('cms.publish')
+                                <form method="POST" action="{{ route('admin.cms.faqs.toggle', $fq) }}">
+                                    @csrf
+                                    <button type="submit" class="rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold">
+                                        {{ $fq->is_published ? 'Hide' : 'Publish' }}
+                                    </button>
+                                </form>
+                            @endcan
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         <div class="pt-4 border-t border-slate-200 dark:border-slate-800">

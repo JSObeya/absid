@@ -35,15 +35,28 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-4 border-t border-slate-200 dark:border-slate-800">
                     {{-- Online Checkout --}}
                     <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
-                        <h3 class="font-bold text-sm mb-2">Pay Online (Paystack)</h3>
-                        <p class="text-xs text-slate-500 mb-3">Instant server-verified checkout in Nigerian Naira (NGN).</p>
-                        <form method="POST" action="{{ route('payments.online', $invoice) }}">
-                            @csrf
-                            <input type="hidden" name="provider" value="paystack">
-                            <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold px-4 py-2 text-sm transition">
-                                Pay {{ $invoice->formattedAmount() }} Online
-                            </button>
-                        </form>
+                        <h3 class="font-bold text-sm mb-2">Pay Online (Instant Verification)</h3>
+                        <p class="text-xs text-slate-500 mb-3">Server-verified checkout in Nigerian Naira (NGN).</p>
+                        <div class="flex flex-wrap gap-2">
+                            @if(config('absid.payments.paystack.enabled', true))
+                                <form method="POST" action="{{ route('payments.online', $invoice) }}">
+                                    @csrf
+                                    <input type="hidden" name="provider" value="paystack">
+                                    <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold px-4 py-2 text-sm transition">
+                                        Pay {{ $invoice->formattedAmount() }} via Paystack
+                                    </button>
+                                </form>
+                            @endif
+                            @if(config('absid.payments.flutterwave.enabled', false))
+                                <form method="POST" action="{{ route('payments.online', $invoice) }}">
+                                    @csrf
+                                    <input type="hidden" name="provider" value="flutterwave">
+                                    <button type="submit" class="rounded-xl border border-[#14532D] text-[#14532D] dark:text-emerald-400 font-semibold px-4 py-2 text-sm hover:bg-emerald-50 transition">
+                                        Pay via Flutterwave
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
                     </div>
 
                     {{-- Manual Bank Transfer Proof --}}

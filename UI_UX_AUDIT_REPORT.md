@@ -26,6 +26,7 @@
 - **`DEF-06`:** Added Media Gallery upload, FAQ form, Enquiry resolve, and Support Ticket reply UI on `admin/operations/cms.blade.php`.
 - **`DEF-09`:** Added application Withdraw button (with confirmation dialog) on `member/dashboard.blade.php` and invoice/payment ledger + Honorary citation panel on `admin/applications/show.blade.php`.
 - **`DEF-13`:** Replaced default Laravel error templates with branded accessible ABSID error pages (`resources/views/errors/*`).
+- **`DEF-17` – `DEF-20` (Pass-2 UI Completeness):** Added Flutterwave checkout selector when enabled, added Post/Page/FAQ management lists with Publish/Toggle controls in Admin CMS, added Approve Signatory & Admin Certificate PDF Preview controls, and wired `->links()` pagination onto all 7 paginated Admin tables/lists.
 
 ## 4. Browser End-to-End Verification Note
 - Automated headless/DevTools Chrome connection in this session was blocked by host configuration (`DevToolsActivePort` missing because Chrome remote debugging is not enabled in the user's Chrome instance).

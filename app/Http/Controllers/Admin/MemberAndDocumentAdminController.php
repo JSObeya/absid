@@ -168,6 +168,29 @@ class MemberAndDocumentAdminController extends Controller
         return back()->with('success', 'Authorized signatory saved in private storage.');
     }
 
+    public function approveSignatory(Request $request, AuthorizedSignatory $signatory): RedirectResponse
+    {
+        abort_unless($request->user()->can('certificates.approve_templates'), 403);
+
+        $signatory->update([
+            'is_approved' => true,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        $this->audit->log('signatory.approved', $signatory, null, ['name' => $signatory->name], $request->user());
+
+        return back()->with('success', "Signatory [{$signatory->name}] marked as officially approved.");
+    }
+
+    public function previewCertificate(Request $request, MembershipCertificate $certificate)
+    {
+        abort_unless($request->user()->can('certificates.issue') || $request->user()->can('certificates.approve_templates'), 403);
+
+        return $this->certificates->generateCertificatePdf($certificate)
+            ->stream($certificate->certificate_number.'.pdf');
+    }
+
     public function issueDocuments(Request $request, Member $member): RedirectResponse
     {
         abort_unless($request->user()->can('certificates.issue'), 403);

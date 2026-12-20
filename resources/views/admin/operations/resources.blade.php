@@ -53,6 +53,7 @@
                 <p class="text-sm text-slate-500">No resources published yet.</p>
             @endforelse
         </div>
+        <div class="mt-4">{{ $resources->links() }}</div>
     </div>
 </div>
 @endsection

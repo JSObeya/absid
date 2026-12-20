@@ -48,5 +48,6 @@
             <p class="text-sm text-slate-500 py-4">No welfare cases recorded.</p>
         @endforelse
     </div>
+    <div class="mt-4">{{ $cases->links() }}</div>
 </div>
 @endsection

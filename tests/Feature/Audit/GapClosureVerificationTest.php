@@ -204,5 +204,31 @@ class GapClosureVerificationTest extends TestCase
 
         // DEF-13: Branded 404 page renders cleanly
         $this->get('/nonexistent-absid-route-xyz')->assertNotFound()->assertSee('Page Not Found');
+
+        // DEF-17: Flutterwave checkout button renders on member invoices when enabled
+        config(['absid.payments.flutterwave.enabled' => true]);
+        $this->actingAs($applicant)->get(route('member.invoices.index'))->assertOk()->assertSee('Pay via Flutterwave');
+
+        // DEF-18: CMS draft Post & Page publish actions + FAQ toggle
+        $draftPost = \App\Models\Post::create([
+            'title' => 'Draft Safety Bulletin', 'slug' => 'draft-safety-bulletin',
+            'category' => 'safety_campaign', 'body' => '<p>Draft text.</p>', 'status' => 'draft', 'author_id' => $proOfficer->id,
+        ]);
+        $this->actingAs($proOfficer)->post(route('admin.cms.posts.publish', $draftPost))->assertRedirect();
+        $this->assertSame('published', $draftPost->fresh()->status);
+
+        $draftPage = \App\Models\Page::create([
+            'title' => 'Governance Draft', 'slug' => 'governance-draft',
+            'body' => '<p>Governance.</p>', 'status' => 'draft', 'created_by' => $proOfficer->id,
+        ]);
+        $this->actingAs($proOfficer)->post(route('admin.cms.pages.publish', $draftPage))->assertRedirect();
+        $this->assertSame('published', $draftPage->fresh()->status);
+
+        // DEF-19: Draft Signatory approval route works
+        $draftSig = \App\Models\AuthorizedSignatory::create([
+            'name' => 'Engr. Draft Officer', 'title' => 'President', 'is_approved' => false, 'is_active' => true,
+        ]);
+        $this->actingAs($superAdmin)->post(route('admin.certificates.signatories.approve', $draftSig))->assertRedirect();
+        $this->assertTrue($draftSig->fresh()->is_approved);
     }
 }

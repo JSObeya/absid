@@ -199,7 +199,9 @@ Route::middleware(['auth', 'verified', '2fa', 'permission:admin.access'])
         Route::get('/certificates', [MemberAndDocumentAdminController::class, 'certificatesIndex'])->name('certificates.index');
         Route::post('/certificates/templates/{template}/approve', [MemberAndDocumentAdminController::class, 'approveTemplate'])->name('certificates.templates.approve');
         Route::post('/certificates/signatories', [MemberAndDocumentAdminController::class, 'storeSignatory'])->name('certificates.signatories.store');
+        Route::post('/certificates/signatories/{signatory}/approve', [MemberAndDocumentAdminController::class, 'approveSignatory'])->name('certificates.signatories.approve');
         Route::post('/certificates/members/{member}/issue', [MemberAndDocumentAdminController::class, 'issueDocuments'])->name('certificates.members.issue');
+        Route::get('/certificates/{certificate}/preview', [MemberAndDocumentAdminController::class, 'previewCertificate'])->name('certificates.preview');
         Route::post('/certificates/{certificate}/revoke', [MemberAndDocumentAdminController::class, 'revokeCertificate'])->name('certificates.revoke');
 
         // Training, Resources, Partners, Welfare, CMS

@@ -73,5 +73,6 @@
             </tbody>
         </table>
     </div>
+    <div>{{ $users->links() }}</div>
 </div>
 @endsection

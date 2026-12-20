@@ -49,9 +49,17 @@
             @endcan
             <div class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
                 @forelse($signatories as $s)
-                    <div class="py-2 flex justify-between">
+                    <div class="py-2 flex items-center justify-between gap-2">
                         <span><strong>{{ $s->name }}</strong> — {{ $s->title }}</span>
-                        <span class="font-semibold {{ $s->is_approved ? 'text-emerald-600' : 'text-amber-600' }}">{{ $s->is_approved ? 'Approved' : 'Draft' }}</span>
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold {{ $s->is_approved ? 'text-emerald-600' : 'text-amber-600' }}">{{ $s->is_approved ? 'Approved' : 'Draft' }}</span>
+                            @if(!$s->is_approved && auth()->user()->can('certificates.approve_templates'))
+                                <form method="POST" action="{{ route('admin.certificates.signatories.approve', $s) }}">
+                                    @csrf
+                                    <button type="submit" class="rounded bg-[#14532D] text-white px-2 py-0.5 text-[11px] font-semibold">Approve</button>
+                                </form>
+                            @endif
+                        </div>
                     </div>
                 @empty
                     <p class="text-slate-500">No signatories configured yet.</p>
@@ -97,7 +105,8 @@
                         <p class="font-bold">{{ $cert->member->display_name }} <span class="font-mono text-xs text-slate-500">({{ $cert->certificate_number }})</span></p>
                         <p class="text-xs text-slate-500">Status: <strong>{{ strtoupper($cert->status) }}</strong> &bull; Issued {{ $cert->issued_at->format('d M Y') }}</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a href="{{ route('admin.certificates.preview', $cert) }}" target="_blank" class="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold">Preview PDF</a>
                         @if($cert->status === 'active' && auth()->user()->can('certificates.revoke'))
                             <form method="POST" action="{{ route('admin.certificates.revoke', $cert) }}" class="flex items-center gap-1.5">
                                 @csrf
@@ -111,6 +120,7 @@
                 <p class="text-sm text-slate-500">No certificates issued yet.</p>
             @endforelse
         </div>
+        <div class="mt-4">{{ $certificates->links() }}</div>
     </div>
 </div>
 @endsection

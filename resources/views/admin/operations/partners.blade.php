@@ -63,6 +63,7 @@
                 <p class="text-sm text-slate-500">No partnerships recorded yet.</p>
             @endforelse
         </div>
+        <div class="mt-4">{{ $partners->links() }}</div>
     </div>
 </div>
 @endsection

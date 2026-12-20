@@ -53,6 +53,7 @@
                 <p class="text-sm text-slate-500">No training programmes created yet.</p>
             @endforelse
         </div>
+        <div class="mt-4">{{ $programmes->links() }}</div>
     </div>
 </div>
 @endsection

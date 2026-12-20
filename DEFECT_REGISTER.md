@@ -20,5 +20,10 @@
 | **DEF-14** | Low | Packaging | `composer validate` reported 4 unbound `*` constraints | **Resolved & Verified** | `composer.json` pinned (`^3.1`, `^6.0`, `^4.4`, `^8.6`) + lock refreshed |
 | **DEF-15** | Low | Settings & Directory | Missing official logo upload in System Settings and `is_featured` toggle in Admin Directory | **Resolved & Verified** | `admin/governance/settings.blade.php` & `admin/directory/index.blade.php` |
 | **DEF-16** | Medium | QA / Test Coverage | Needed explicit 12-role RBAC test matrix and complete 23-step `PRO`/`ASS`/`HON` E2E tests | **Resolved & Verified** | `RoleMatrixAuthorizationTest` + `FullMembershipJourneysTest` |
+| **DEF-17** | Medium | Payments UI | Member Invoices page rendered only Paystack checkout button even when `FLUTTERWAVE_ENABLED=true` | **Resolved & Verified** | `member/invoices.blade.php` + `GapClosureVerificationTest` |
+| **DEF-18** | Medium | Admin CMS UI | Admin CMS rendered Post/Page/FAQ creation forms without listing existing Posts, Pages, and FAQs with their Publish / Toggle buttons | **Resolved & Verified** | `admin/operations/cms.blade.php` + `GapClosureVerificationTest` |
+| **DEF-19** | Medium | Admin Certificates | Draft signatories had no Admin Approve button/route, and Issued Certificates list had no Admin PDF Preview link | **Resolved & Verified** | `MemberAndDocumentAdminController`, `admin/certificates/index.blade.php` + `GapClosureVerificationTest` |
+| **DEF-20** | Medium | Admin Pagination | 7 paginated Admin views (`directory`, `certificates`, `training`, `resources`, `partners`, `welfare`, `users`) omitted `->links()` pagination rendering | **Resolved & Verified** | Added `->links()` to all 7 Admin views |
 
 **Open Critical / High Defects:** `0`
+**Total Defects Identified & Closed Across Audit 02:** `20`

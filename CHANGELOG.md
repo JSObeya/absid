@@ -1,5 +1,14 @@
 # Changelog — `absid-membership-portal`
 
+## [1.1.1] — 2026-12-20 (Audit 02 Pass-2 Verification & UI Completeness Closure)
+
+### Fixed & Added
+- **`DEF-17` (Payments UI):** Added configurable Flutterwave online checkout button alongside Paystack in `resources/views/member/invoices.blade.php` when `FLUTTERWAVE_ENABLED=true`.
+- **`DEF-18` (Admin CMS UI):** Added existing Articles (Posts), CMS Pages, and FAQs listings with inline Publish and Hide/Publish toggle controls in `resources/views/admin/operations/cms.blade.php`.
+- **`DEF-19` (Admin Certificates):** Added draft `AuthorizedSignatory` Approve route/button (`admin.certificates.signatories.approve`) and Admin Certificate PDF Preview route/link (`admin.certificates.preview`).
+- **`DEF-20` (Admin Pagination):** Added missing `->links()` pagination controls across all 7 paginated Admin views (`directory`, `certificates`, `training`, `resources`, `partners`, `welfare`, `users`).
+- **Regression Tests:** Expanded `GapClosureVerificationTest` to assert `DEF-17`, `DEF-18`, and `DEF-19`.
+
 ## [1.1.0] — 2026-12-18 (Post-Implementation Audit 02 & Gap Closure)
 
 ### Fixed & Added
