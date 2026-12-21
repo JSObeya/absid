@@ -24,7 +24,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Publish News / Post + Full Paginated Management --}}
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-            <h2 class="font-bold text-base mb-4">News Articles &amp; Announcements ({{ $posts->total() }})</h2>
+            <h2 class="font-bold text-base mb-4" id="posts">News Articles &amp; Announcements ({{ $posts->total() }})</h2>
             <details class="mb-5 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
                 <summary class="cursor-pointer text-xs font-bold text-[#14532D] dark:text-emerald-400">+ Create New Article / Announcement</summary>
                 <form method="POST" action="{{ route('admin.cms.posts.store') }}" class="mt-3 space-y-3 text-sm">
@@ -113,7 +113,7 @@
 
         {{-- CMS Pages Full Paginated Management --}}
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-            <h2 class="font-bold text-base mb-4">CMS Pages ({{ $pages->total() }})</h2>
+            <h2 class="font-bold text-base mb-4" id="pages">CMS Pages ({{ $pages->total() }})</h2>
             <details class="mb-5 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
                 <summary class="cursor-pointer text-xs font-bold text-[#14532D] dark:text-emerald-400">+ Create New CMS Page</summary>
                 <form method="POST" action="{{ route('admin.cms.pages.store') }}" class="mt-3 space-y-3 text-sm">
@@ -192,7 +192,7 @@
 
         {{-- FAQs Full Paginated Management with Reordering --}}
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-            <h2 class="font-bold text-base">Frequently Asked Questions ({{ $faqs->total() }})</h2>
+            <h2 class="font-bold text-base" id="faqs">Frequently Asked Questions ({{ $faqs->total() }})</h2>
             <details class="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
                 <summary class="cursor-pointer text-xs font-bold text-[#14532D] dark:text-emerald-400">+ Add New FAQ</summary>
                 <form method="POST" action="{{ route('admin.cms.faqs.store') }}" class="mt-3 space-y-2.5 text-xs">

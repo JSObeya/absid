@@ -475,7 +475,7 @@ class OperationsAdminController extends Controller
             $status = 'pending_approval';
         }
 
-        $slug = Str::slug($validated['slug'] ?: $validated['title']);
+        $slug = Str::slug(($validated['slug'] ?? null) ?: $validated['title']);
         if ($slug === '' || Page::where('slug', $slug)->where('id', '!=', $page->id)->exists()) {
             return back()->with('error', "The page slug [{$slug}] is invalid or already in use by another CMS page.");
         }
@@ -551,9 +551,10 @@ class OperationsAdminController extends Controller
             'is_published' => ['nullable', 'boolean'],
         ]);
 
-        $path = $request->file('image')->store('gallery', 'public');
+
         $publish = $request->boolean('is_published') && $request->user()->can('cms.publish');
 
+        $path = $request->file('image')->store('gallery', $publish ? 'public' : 'private');
         $item = MediaItem::create([
             'title' => $validated['title'],
             'alt_text' => $validated['alt_text'],
@@ -599,6 +600,7 @@ class OperationsAdminController extends Controller
             'answer' => ['required', 'string', 'max:2000'],
         ]);
 
+        abort_if($faq->is_published && ! $request->user()->can('cms.publish'), 403);
         $faq->update($validated);
         $this->audit->log('cms.faq_updated', $faq, null, ['category' => $faq->category], $request->user());
 
@@ -727,9 +729,13 @@ class OperationsAdminController extends Controller
         ]);
 
         $status = ($validated['status'] === 'published' && ! $request->user()->can('cms.publish')) ? 'pending_approval' : $validated['status'];
-        $slug = Str::slug($validated['slug'] ?: $validated['title']);
+        $slug = Str::slug(($validated['slug'] ?? null) ?: $validated['title']);
 
-        $page = Page::updateOrCreate(
+        if ($slug === '' || strlen($slug) > 180 || Page::where('slug', $slug)->exists()) {
+            return back()->withInput()->withErrors(['slug' => 'Choose a unique page address.']);
+        }
+
+        $page = Page::create(array_merge(
             ['slug' => $slug],
             [
                 'title' => $validated['title'],
@@ -740,7 +746,7 @@ class OperationsAdminController extends Controller
                 'created_by' => $request->user()->id,
                 'approved_by' => $status === 'published' ? $request->user()->id : null,
             ]
-        );
+        ));
 
         $this->audit->log('cms.page_saved', $page, null, ['slug' => $page->slug, 'status' => $status], $request->user());
 
@@ -751,6 +757,7 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('cms.manage'), 403);
 
+        abort_unless($request->user()->can('cms.publish'), 403);
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:200'],
             'body' => ['required', 'string', 'max:2000'],

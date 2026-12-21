@@ -124,7 +124,7 @@
                                 </a>
                             @endif
                             @can('cms.manage')
-                                <a href="{{ route('admin.cms.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('admin.cms.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
+                                <a href="{{ route('admin.cms.overview') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('admin.cms.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                     <i data-lucide="newspaper" class="w-4 h-4"></i> CMS, News &amp; Enquiries
                                 </a>
                             @endcan

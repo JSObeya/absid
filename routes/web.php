@@ -240,6 +240,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/welfare/{case}/review', [OperationsAdminController::class, 'reviewWelfare'])->name('welfare.review');
         Route::post('/welfare/{case}/disburse', [OperationsAdminController::class, 'disburseWelfare'])->name('welfare.disburse');
 
+        Route::get('/cms/overview', \App\Http\Controllers\Admin\CmsDashboardController::class)->name('cms.overview');
         Route::get('/cms', [OperationsAdminController::class, 'cmsIndex'])->name('cms.index');
         Route::post('/cms/posts', [OperationsAdminController::class, 'storePost'])->name('cms.posts.store');
         Route::post('/cms/posts/{post}/update', [OperationsAdminController::class, 'updatePost'])->name('cms.posts.update');
