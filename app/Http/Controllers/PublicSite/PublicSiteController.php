@@ -380,7 +380,8 @@ class PublicSiteController extends Controller
     public function gallery(): View
     {
         return view('public.gallery', [
-            'items' => MediaItem::where('is_published', true)->whereNull('archived_at')
+            'albums'=>DB::table('gallery_albums')->where('published',true)->orderBy('name')->get(),
+            'items' => MediaItem::inGallery()->when(request()->filled('collection'),fn ($q)=>$q->where('gallery_album_id',request()->integer('collection')))
                 ->where(fn ($q) => $q->whereNull('mime')->orWhere('mime', 'like', 'image/%'))
                 ->when(request()->filled('album'), fn ($q) => $q->where('album', request()->string('album')->toString()))
                 ->orderBy('position')->latest()->paginate(12)->withQueryString(),

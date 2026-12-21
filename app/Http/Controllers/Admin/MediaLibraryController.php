@@ -25,6 +25,29 @@ class MediaLibraryController extends Controller
         return view('admin.operations.media', compact('items', 'q'));
     }
 
+    public function album(Request $request, AuditLogService $audit)
+    {
+        abort_unless($request->user()->can('cms.publish'),403);
+        $data=$request->validate(['name'=>'required|string|max:100','id'=>'nullable|integer','cover_id'=>'nullable|integer','published'=>'nullable|boolean']);
+        DB::transaction(function () use ($request,$data,$audit) {
+            $id=$request->integer('id');
+            $albums=DB::table('gallery_albums');
+            if ($id) abort_unless((clone $albums)->where('id',$id)->lockForUpdate()->first(),404);
+            if ((clone $albums)->where('name',$data['name'])->where('id','!=',$id)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['name'=>'Album already exists.']);
+            }
+            if (!empty($data['cover_id'])) {
+                MediaItem::where('gallery_album_id',$id)->whereNull('archived_at')->where('mime','like','image/%')
+                    ->where('is_published',true)->lockForUpdate()->findOrFail($data['cover_id']);
+            }
+            $values=['name'=>$data['name'],'cover_id'=>$data['cover_id']??null,'published'=>$request->boolean('published'),'updated_at'=>now()];
+            if ($id) $albums->where('id',$id)->update($values);
+            else $id=$albums->insertGetId($values+['created_at'=>now()]);
+            $audit->log('cms.album_saved',null,null,['album_id'=>$id,'published'=>$values['published']]);
+        });
+        return back()->with('success','Album saved.');
+    }
+
     public function file(Request $request, MediaItem $media)
     {
         abort_unless(($media->is_published && ! $media->archived_at)
@@ -36,6 +59,10 @@ class MediaLibraryController extends Controller
             $disk = Storage::disk('public');
         }
         abort_unless($disk->exists($path), 404);
+        if (in_array($request->query('width'),['360','1080'],true) && str_starts_with($media->mime??'','image/')) {
+            $variant=$path.'.'.$request->query('width').'.webp';
+            if ($disk->exists($variant)) $path=$variant;
+        }
         $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
 
         return $media->mime === 'application/pdf'
@@ -46,6 +73,8 @@ class MediaLibraryController extends Controller
     public function change(Request $request, MediaItem $media, AuditLogService $audit)
     {
         $data = $request->validate([
+            'gallery_album_id'=>'nullable|integer|exists:gallery_albums,id',
+            'clearance'=>'nullable|string|max:255',
             'operation' => 'required|in:edit,publish,archive,delete,replace',
             'title' => 'required_if:operation,edit|string|max:180',
             'alt_text' => 'required_if:operation,edit|string|max:255',
@@ -57,6 +86,11 @@ class MediaLibraryController extends Controller
         DB::transaction(function () use ($media, $action, $request, $data, $audit) {
             $item = MediaItem::lockForUpdate()->findOrFail($media->id);
             abort_if(($item->is_published || $action !== 'edit') && ! $request->user()->can('cms.publish'), 403);
+            if ($action==='publish' && !$item->clearance) abort(409,'Record clearance before publication.');
+            if ($action==='edit' && $item->is_published && !$request->filled('clearance')) abort(409,'Keep the publication clearance.');
+            if (in_array($action,['delete','replace','archive']) || ($action==='edit' && $request->has('gallery_album_id') && $request->integer('gallery_album_id')!=(int)$item->gallery_album_id)) {
+                abort_if(DB::table('gallery_albums')->where('cover_id',$item->id)->exists(),409,'Change the cover first.');
+            }
             if (in_array($action, ['delete', 'replace', 'archive'], true)) {
                 foreach (['site_layout_live', 'site_layout_draft'] as $key) {
                     $layout = SystemSetting::getValue($key, []);
@@ -78,9 +112,7 @@ class MediaLibraryController extends Controller
             } elseif ($action === 'replace') {
                 abort_if($item->is_published, 409, 'Archive before replacement.');
                 $file = $request->file('image');
-                $path = $file->store('gallery', 'private');
-                abort_unless($path, 500);
-                $item->update(['file_path' => $path, 'mime' => $file->getMimeType(), 'bytes' => $file->getSize()]);
+                $item->update(app(\App\Services\GalleryImageService::class)->store($file)+['clearance'=>null]);
             } elseif ($action === 'edit') {
                 $item->update(collect($data)->except(['operation', 'image'])->all());
             } else {

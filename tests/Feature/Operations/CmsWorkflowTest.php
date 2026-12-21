@@ -94,7 +94,9 @@ class CmsWorkflowTest extends TestCase
         Storage::fake('private');
         $user = User::factory()->create(['email_verified_at' => now()])->assignRole('public_relations_officer');
         $this->actingAs($user);
-        $data = ['title' => 'Fixture', 'alt_text' => 'Equipment'];
+        $this->post(route('admin.cms.albums'),['name'=>'Test album','published'=>1])->assertSessionHasNoErrors();
+        $album=\Illuminate\Support\Facades\DB::table('gallery_albums')->value('id');
+        $data = ['title' => 'Fixture', 'alt_text' => 'Equipment','gallery_album_id'=>$album,'clearance'=>'Synthetic fixture'];
         $fake = UploadedFile::fake();
         $this->post(route('admin.cms.media.store'), ['image' => $fake->create('bad.exe')] + $data)->assertSessionHasErrors('image');
         $this->post(route('admin.cms.media.store'), ['image' => $fake->image('image.png')] + $data)->assertSessionHasNoErrors();
@@ -108,6 +110,8 @@ class CmsWorkflowTest extends TestCase
         $this->actingAs($user)->post($change, ['operation' => 'publish'])->assertRedirect();
         auth()->logout();
         $this->get($file)->assertOk();
+        $this->get(route('gallery.index'))->assertOk()->assertSee('Test album');
+        $this->get($file.'?width=360')->assertOk();
         $this->actingAs($user)->post($change, ['operation' => 'replace', 'image' => $fake->image('next.jpg')])->assertStatus(409);
         $this->post($change, ['operation' => 'archive'])->assertRedirect();
         $this->post($change, ['operation' => 'replace', 'image' => $fake->image('next.jpg')])->assertRedirect();

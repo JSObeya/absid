@@ -9,10 +9,19 @@
     </div>
 </div>
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <nav aria-label="Albums" class="mb-6 flex flex-wrap gap-3">
+    <a class="underline" href="{{ route('gallery.index') }}">All photos</a>
+    @foreach($albums as $album)
+        <a class="underline" href="{{ route('gallery.index',['collection'=>$album->id]) }}">
+            @if($album->cover_id)<img alt="" class="h-16 w-24 object-cover" src="{{ route('media.file',[$album->cover_id,'width'=>360]) }}">@endif
+            {{ $album->name }}
+        </a>
+    @endforeach
+    </nav>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse($items as $item)
             <figure class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-                <img src="{{ route('media.file', $item) }}" alt="{{ $item->alt_text }}" loading="lazy" class="w-full h-52 object-cover">
+                <img srcset="{{ route('media.file',[$item,'width'=>360]) }} 360w, {{ route('media.file',[$item,'width'=>1080]) }} 1080w" sizes="(max-width: 640px) 100vw, 33vw" src="{{ route('media.file', $item) }}" alt="{{ $item->alt_text }}" loading="lazy" class="w-full h-52 object-cover">
                 <figcaption class="p-4">
                     <p class="font-bold text-sm text-[#0F172A]">{{ $item->title }}</p>
                     @if($item->caption)<p class="text-xs text-slate-600 mt-1">{{ $item->caption }}</p>@endif

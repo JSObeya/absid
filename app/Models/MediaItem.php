@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class MediaItem extends Model
 {
     protected $fillable = [
-        'title', 'caption', 'alt_text', 'file_path', 'album',
+        'gallery_album_id', 'clearance', 'title', 'caption', 'alt_text', 'file_path', 'album',
         'is_illustrative', 'is_published', 'uploaded_by', 'source', 'position', 'archived_at', 'mime', 'bytes',
     ];
 
@@ -18,6 +18,13 @@ class MediaItem extends Model
             'is_illustrative' => 'boolean',
             'is_published' => 'boolean',
         ];
+    }
+
+    public function scopeInGallery($query)
+    {
+        return $query->where('is_published',true)->whereNull('archived_at')
+            ->where(fn ($q)=>$q->whereNull('gallery_album_id')->orWhereIn('gallery_album_id',
+                \Illuminate\Support\Facades\DB::table('gallery_albums')->select('id')->where('published',true)));
     }
 
     public function uploader(): BelongsTo

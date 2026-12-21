@@ -364,7 +364,7 @@
     @endif
     @if($sectionId===13)
         <div class="grid gap-4 sm:grid-cols-3">
-        @foreach(\App\Models\MediaItem::where('is_published',true)->whereNull('archived_at')->where('mime','like','image/%')->latest()->limit(3)->get() as $photo)
+        @foreach(\App\Models\MediaItem::inGallery()->where('mime','like','image/%')->latest()->limit(3)->get() as $photo)
             <img class="w-full rounded-lg" loading="lazy" alt="{{ $photo->alt_text }}" src="{{ route('media.file',$photo) }}">
         @endforeach
         </div>

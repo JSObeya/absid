@@ -114,12 +114,12 @@ class GapClosureVerificationTest extends TestCase
 
         // DEF-06: CMS Media upload, FAQ creation, Enquiry resolution & Support Ticket reply
         $this->actingAs($proOfficer)->post(route('admin.cms.media.store'), [
-            'title' => 'Solar Training Workshop',
+            'title' => 'Solar Training Workshop', 'clearance'=>'Synthetic test fixture',
             'alt_text' => 'Installers inspecting solar PV panels',
             'image' => UploadedFile::fake()->image('workshop.jpg', 600, 400),
             'is_published' => '1',
         ])->assertRedirect();
-        $this->assertDatabaseHas('media_items', ['title' => 'Solar Training Workshop', 'is_published' => true]);
+        $this->assertDatabaseHas('media_items', ['title' => 'Solar Training Workshop', 'clearance'=>'Synthetic test fixture', 'is_published' => true]);
 
         $this->actingAs($proOfficer)->post(route('admin.cms.faqs.store'), [
             'category' => 'membership',

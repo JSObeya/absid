@@ -284,6 +284,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
 
         Route::middleware('permission:cms.manage|cms.media.manage')->controller(MediaLibraryController::class)->group(function () {
             Route::get('/cms/media', 'index')->name('cms.media.index');
+            Route::post('/cms/albums','album')->name('cms.albums');
             Route::post('/cms/media/{media}', 'change')->name('cms.media.change');
         });
         Route::post('/cms/media', [OperationsAdminController::class, 'storeMedia'])->name('cms.media.store');

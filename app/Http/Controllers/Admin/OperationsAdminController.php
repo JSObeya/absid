@@ -559,6 +559,10 @@ class OperationsAdminController extends Controller
             'caption' => ['nullable', 'string', 'max:500'],
             'album' => ['nullable', 'string', 'max:100'],
             'image' => ['required', ...MediaLibraryController::RULES],
+            'additional'=>'nullable|array|max:7',
+            'additional.*'=>['required','image',...MediaLibraryController::RULES],
+            'gallery_album_id'=>'nullable|integer|exists:gallery_albums,id',
+            'clearance'=>'required_if:is_published,1|nullable|string|max:255',
             'is_illustrative' => ['nullable', 'boolean'],
             'is_published' => ['nullable', 'boolean'],
         ]);
@@ -566,22 +570,25 @@ class OperationsAdminController extends Controller
         $publish = $request->boolean('is_published') && $request->user()->can('cms.publish');
 
         $file = $request->file('image');
-        $path = $file->store('gallery', 'private');
-        abort_unless($path, 500);
-        $item = MediaItem::create([
-            'mime' => $file->getMimeType(),
-            'bytes' => $file->getSize(),
+        abort_if($publish && !$request->filled('clearance'),422);
+        $files=[$file,...$request->file('additional',[])];
+        DB::transaction(function () use ($files,$validated,$request,$publish) {
+        foreach ($files as $index=>$file) {
+        $item = MediaItem::create(app(\App\Services\GalleryImageService::class)->store($file)+[
+            'gallery_album_id'=>$validated['gallery_album_id']??null,
+            'clearance'=>$validated['clearance']??null,
             'title' => $validated['title'],
             'alt_text' => $validated['alt_text'],
             'caption' => $validated['caption'] ?? null,
             'album' => $validated['album'] ?? null,
-            'file_path' => $path,
             'is_illustrative' => $request->boolean('is_illustrative'),
-            'is_published' => $publish,
+            'is_published' => $publish && !$index,
             'uploaded_by' => $request->user()->id,
         ]);
 
-        $this->audit->log('cms.media_uploaded', $item, null, ['title' => $item->title, 'published' => $publish], $request->user());
+        $this->audit->log('cms.media_uploaded', $item, null, ['title' => $item->title, 'published' => $item->is_published], $request->user());
+        }
+        });
 
         return back()->with('success', 'Media item uploaded to gallery.');
     }
