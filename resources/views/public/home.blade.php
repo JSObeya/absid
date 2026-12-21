@@ -3,6 +3,9 @@
 @section('meta_description', 'Official portal of the Association of Benue Solar Installers and Dealers (ABSID) — promoting sustainable renewable-energy access, technical standards, training, and verified membership.')
 
 @section('content')
+@foreach($siteLayout['sections'] as $sectionId)
+@switch($sectionId)
+@case(0)
 {{-- Hero Section --}}
 <section class="relative overflow-hidden bg-[#0F172A] text-white">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
@@ -12,7 +15,7 @@
                 Professional &bull; Non-Profit &bull; Non-Partisan Association
             </div>
             <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight text-white">
-                {{ $heroHeadline }}
+                {{ $siteLayout['headline'] ?: $heroHeadline }}
             </h1>
             <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
                 The <strong class="text-white">Association of Benue Solar Installers and Dealers (ABSID)</strong> unites solar-energy engineers, installers, dealers, technicians, consultants, and industry stakeholders to advance technical safety, competence, and responsible renewable-energy growth.
@@ -74,6 +77,8 @@
     </div>
 </section>
 
+@break
+@case(1)
 {{-- Vision & Mission --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -92,6 +97,8 @@
     </div>
 </section>
 
+@break
+@case(2)
 {{-- Seven Official Objectives --}}
 <section class="bg-white border-y border-slate-200 py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -112,6 +119,8 @@
     </div>
 </section>
 
+@break
+@case(3)
 {{-- Membership Categories & Official Fees --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
@@ -173,6 +182,8 @@
     </div>
 </section>
 
+@break
+@case(4)
 {{-- Application Procedure --}}
 <section class="bg-[#0F172A] text-white py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -198,6 +209,8 @@
     </div>
 </section>
 
+@break
+@case(5)
 {{-- Upcoming Training, Announcements & Technical Resources --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-1 lg:grid-cols-3 gap-8">
     {{-- Training & Events --}}
@@ -250,6 +263,8 @@
     </div>
 </section>
 
+@break
+@case(6)
 {{-- Featured Directory Members (shown only when approved listings exist) --}}
 @if($featuredListings->isNotEmpty())
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
@@ -269,6 +284,8 @@
 </section>
 @endif
 
+@break
+@case(7)
 {{-- Approved Partners (shown only when officially approved partners exist) --}}
 @if($partners->isNotEmpty())
 <section class="bg-white border-y border-slate-200 py-14">
@@ -289,6 +306,8 @@
 </section>
 @endif
 
+@break
+@case(8)
 {{-- FAQs --}}
 <section class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <h2 class="text-2xl font-extrabold text-[#0F172A] text-center mb-8">Frequently Asked Questions</h2>
@@ -307,4 +326,7 @@
         @endforeach
     </div>
 </section>
+@break
+@endswitch
+@endforeach
 @endsection

@@ -12,6 +12,24 @@ class CmsWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_controlled_layout_and_menu_validation(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        $this->actingAs(User::factory()->create(['email_verified_at'=>now()])->assignRole('public_relations_officer'));
+        $this->get(route('admin.cms.layout'))->assertOk();
+        $save = route('admin.cms.layout.save');
+        $data = ['headline'=>'Preview title','mode'=>'draft','visible'=>[0,2],'order'=>[3,1,2]];
+        $this->post($save,$data)->assertSessionHasNoErrors();
+        $this->get(route('home'))->assertDontSee('Preview title');
+        $this->get(route('admin.cms.layout.preview'))->assertOk()->assertSeeInOrder(['Seven Core','Preview title']);
+        $link = ['location'=>'header','label'=>'Custom nav','target'=>'javascript:alert(1)','order'=>1,'enabled'=>1];
+        $this->post($save,['links'=>[1=>$link]]+$data)->assertSessionHasErrors('links');
+        $link['target']='about';
+        $this->post($save,['links'=>[1=>['parent'=>1]+$link]]+$data)->assertSessionHasErrors('links');
+        $this->post($save,['links'=>[1=>$link],'mode'=>'live']+$data)->assertSessionHasNoErrors();
+        $this->get(route('home'))->assertOk()->assertSee('Custom nav')->assertSee('Preview title');
+    }
+
     public function test_overview_permissions_and_page_integrity(): void
     {
         $this->seed(ProductionSeeder::class);

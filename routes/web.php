@@ -242,6 +242,11 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
 
         Route::get('/cms/history/{kind}/{id}', [\App\Http\Controllers\Admin\EditorialController::class, 'history'])->whereNumber('id')->name('cms.history');
         Route::post('/cms/history/{kind}/{id}/{operation}', [\App\Http\Controllers\Admin\EditorialController::class, 'change'])->whereNumber('id')->name('cms.change');
+        Route::middleware('permission:cms.manage')->controller(\App\Http\Controllers\Admin\SiteLayoutController::class)->group(function () {
+            Route::get('/cms/layout', 'edit')->name('cms.layout');
+            Route::get('/cms/layout/preview', 'preview')->name('cms.layout.preview');
+            Route::post('/cms/layout', 'save')->name('cms.layout.save');
+        });
         Route::get('/cms/overview', \App\Http\Controllers\Admin\CmsDashboardController::class)->name('cms.overview');
         Route::get('/cms', [OperationsAdminController::class, 'cmsIndex'])->name('cms.index');
         Route::post('/cms/posts', [OperationsAdminController::class, 'storePost'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.posts.store');

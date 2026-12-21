@@ -1,0 +1,45 @@
+@extends('layouts.dashboard')
+@section('title','Homepage and navigation')
+@section('page_title','Homepage and navigation')
+@section('content')
+<form method="post" action="{{ route('admin.cms.layout.save') }}" class="space-y-6">
+    @csrf
+    <label class="block">Hero headline
+        <input name="headline" class="w-full rounded-lg text-slate-900" value="{{ old('headline',$layout['headline']) }}" maxlength="160" placeholder="Use existing headline">
+    </label>
+    <fieldset class="grid gap-3 sm:grid-cols-2">
+        <legend class="mb-3 font-bold">Visible sections and display order</legend>
+        @foreach(\App\Http\Controllers\Admin\SiteLayoutController::SECTIONS as $id => $label)
+            @php($position = array_search($id, $layout['sections']))
+            <div class="flex items-center gap-3">
+                <input class="w-20 rounded-lg text-slate-900" type="number" min="0" max="99" name="order[{{ $id }}]" aria-label="{{ $label }} position" value="{{ $position === false ? 99 : $position+1 }}">
+                <label><input type="checkbox" name="visible[]" value="{{ $id }}" @checked($position !== false)> {{ $label }}</label>
+            </div>
+        @endforeach
+    </fieldset>
+    <h2 class="font-bold">Navigation links</h2>
+    <p>Choose a route or enter an HTTPS address. Use the row number of a top-level link as the parent. Leave the header empty for default navigation.</p>
+    <datalist id="routes">
+        @foreach(\App\Http\Controllers\Admin\SiteLayoutController::LINKS as $link)<option value="{{ $link }}"></option>@endforeach
+    </datalist>
+    @for($i=1;$i<=24;$i++)
+        @php($row = old('links.'.$i,$layout['menus'][$i] ?? []))
+        <details class="rounded-lg border p-3">
+            <summary class="cursor-pointer">{{ $i }} · {{ $row['label'] ?? 'Add link' }}</summary>
+            <div class="grid gap-3 py-3 text-slate-900 md:grid-cols-3">
+                <select aria-label="Menu" name="links[{{ $i }}][location]"><option value="header">Header</option><option value="footer" @selected(($row['location'] ?? '')==='footer')>Footer</option></select>
+                @foreach(['label'=>'Label','target'=>'Destination','parent'=>'Parent number','order'=>'Position'] as $key=>$label)
+                    <input name="links[{{ $i }}][{{ $key }}]" aria-label="{{ $label }}" placeholder="{{ $label }}" value="{{ $row[$key] ?? ($key==='order' ? $i : '') }}" @if($key==='target') list="routes" @endif>
+                @endforeach
+            </div>
+            <label><input name="links[{{ $i }}][enabled]" type="checkbox" value="1" @checked(!empty($row['enabled']))> Enabled</label>
+            <label><input name="links[{{ $i }}][blank]" type="checkbox" value="1" @checked(!empty($row['blank']))> New tab</label>
+        </details>
+    @endfor
+    <div class="sticky bottom-0 flex flex-wrap gap-4 bg-slate-900 p-4 text-white">
+        <button name="mode" value="draft">Save draft</button>
+        <a href="{{ route('admin.cms.layout.preview') }}" target="_blank" rel="noopener">Preview saved draft</a>
+        @can('cms.publish')<button name="mode" value="live">Publish layout</button>@endcan
+    </div>
+</form>
+@endsection

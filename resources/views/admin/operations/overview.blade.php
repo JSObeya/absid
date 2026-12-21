@@ -3,6 +3,7 @@
 @section('page_title', 'Content overview')
 @section('content')
 <div class="space-y-6">
+    <a class="underline" href="{{ route('admin.cms.layout') }}">Homepage and navigation</a>
     <nav aria-label="Content management" class="flex flex-wrap gap-4 rounded-xl bg-[#14532D] p-5 text-white">
         @foreach(['pages' => 'Pages', 'posts' => 'News and articles', 'faqs' => 'FAQs'] as $key => $label)
             <a class="hover:underline" href="{{ route('admin.cms.index') }}#{{ $key }}">{{ $label }}</a>

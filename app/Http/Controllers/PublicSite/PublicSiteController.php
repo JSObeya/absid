@@ -44,6 +44,7 @@ class PublicSiteController extends Controller
     public function home(): View
     {
         return view('public.home', [
+            'siteLayout' => \App\Http\Controllers\Admin\SiteLayoutController::layout(),
             'vision' => SystemSetting::getValue('org_vision'),
             'mission' => SystemSetting::getValue('org_mission'),
             'objectives' => SystemSetting::getValue('org_objectives', []),

@@ -78,6 +78,8 @@
                 {{-- Desktop Links --}}
                 <div class="hidden lg:flex items-center gap-1 text-sm font-medium">
                     @php
+                        $customLinks = collect(($siteLayout ?? \App\Http\Controllers\Admin\SiteLayoutController::layout())['menus'])->where('enabled',1);
+                        $headerMenu = $customLinks->where('location','header');
                         $navLinks = [
                             ['route' => 'home', 'label' => 'Home'],
                             ['route' => 'about', 'label' => 'About'],
@@ -90,12 +92,16 @@
                             ['route' => 'contact.show', 'label' => 'Contact'],
                         ];
                     @endphp
+                    @if($headerMenu->whereNull('parent')->isNotEmpty())
+                    @include('layouts.site-menu', ['menu'=>$headerMenu])
+                @else
                     @foreach($navLinks as $item)
                         <a href="{{ route($item['route']) }}"
                            class="px-3 py-2 rounded-lg transition {{ request()->routeIs($item['route'].'*') ? 'bg-emerald-50 text-[#14532D] font-semibold' : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F172A]' }}">
                             {{ $item['label'] }}
                         </a>
                     @endforeach
+                @endif
                 </div>
 
                 {{-- Desktop Actions --}}
@@ -130,11 +136,15 @@
 
             {{-- Mobile Menu --}}
             <div id="mobile-menu" x-show="mobileOpen" x-transition x-cloak class="lg:hidden border-t border-slate-200 py-3 space-y-1">
-                @foreach($navLinks as $item)
+                @if($headerMenu->whereNull('parent')->isNotEmpty())
+                    @include('layouts.site-menu', ['menu'=>$headerMenu])
+                @else
+                    @foreach($navLinks as $item)
                     <a href="{{ route($item['route']) }}" class="block rounded-lg px-3 py-2 text-sm font-medium {{ request()->routeIs($item['route'].'*') ? 'bg-emerald-50 text-[#14532D] font-semibold' : 'text-slate-700 hover:bg-slate-100' }}">
                         {{ $item['label'] }}
                     </a>
                 @endforeach
+                @endif
                 <a href="{{ route('verify.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
                     Verify Membership
                 </a>
@@ -235,6 +245,9 @@
                 <p>Non-profit &bull; Non-partisan &bull; Accessible Web (WCAG 2.2 AA)</p>
             </div>
         </div>
+        <nav aria-label="Additional links" class="mx-auto flex max-w-7xl flex-wrap px-4">
+            @include('layouts.site-menu', ['menu'=>$customLinks->where('location','footer')])
+        </nav>
     </footer>
 
     @livewireScripts
