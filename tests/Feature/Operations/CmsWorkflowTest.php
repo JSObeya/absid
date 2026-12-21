@@ -176,8 +176,16 @@ class CmsWorkflowTest extends TestCase
         $this->post(route('admin.cms.pages.update', $page), ['slug' => 'new-address'] + $data)->assertSessionHasNoErrors();
         $this->get(route('page.show', 'sample-page'))->assertStatus(301)->assertRedirect(route('page.show', 'new-address'));
         $this->post(route('admin.cms.pages.update', $page), ['slug' => 'sample-page'] + $data)->assertSessionHas('error');
+        $this->post(route('admin.cms.defaults'),['description'=>'Site metadata'])->assertSessionHasNoErrors();
+        $this->post(route('admin.cms.posts.store'),['category'=>'news']+$data)->assertSessionHasNoErrors();
+        $post=\App\Models\Post::whereTitle('Sample page')->firstOrFail();
+        $change=route('admin.cms.change',['posts',$post,'seo']);
+        $this->post($change,['slug'=>'current-article','indexable'=>1])->assertSessionHasNoErrors();
+        $this->get(route('news.show',$post->slug))->assertStatus(301);
+        $this->get(route('news.show','current-article'))->assertOk()->assertSee('application/ld+json');
+        $this->post($change,['slug'=>$post->slug])->assertSessionHasErrors('slug');
         $query = ['type' => 'pages', 'q' => 'Sample page', 'status' => 'published'];
-        $this->get(route('admin.cms.report', $query))->assertOk()->assertSee('1 matching records');
+        $this->get(route('admin.cms.report', $query))->assertOk()->assertSee('1 matching records')->assertViewHas('counts',fn ($counts)=>$counts->sum('total')===1);
         $csv = $this->get(route('admin.cms.report', $query + ['csv' => 1]))->streamedContent();
         $this->assertStringContainsString('Sample page', $csv);
         $this->assertStringNotContainsString('Privacy Policy', $csv);

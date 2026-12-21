@@ -371,9 +371,11 @@ class PublicSiteController extends Controller
 
     public function newsIndex(Request $request): View
     {
+        $request->validate(['author'=>'nullable|string|max:120','category'=>'nullable|string|max:50','q'=>'nullable|string|max:180']);
         $posts = Post::published()
+            ->when($request->filled('author'),fn ($q)=>$q->whereHas('author',fn ($a)=>$a->where('name','like','%'.$request->input('author').'%')))
             ->when($request->query('category'), fn ($q, $cat) => $q->where('category', $cat))
-            ->when($request->query('q'), fn ($q, $s) => $q->where('title', 'like', "%{$s}%"))
+            ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($search)=>$search->where('title','like',"%{$s}%")->orWhere('tags','like',"%{$s}%")->orWhere('excerpt','like',"%{$s}%")))
             ->latest('published_at')
             ->paginate(9)
             ->withQueryString();
@@ -381,8 +383,14 @@ class PublicSiteController extends Controller
         return view('public.news', ['posts' => $posts]);
     }
 
-    public function newsShow(string $slug): View
+    public function newsShow(string $slug): View|RedirectResponse
     {
+        $postId=DB::table('post_aliases')->where('slug',$slug)->value('post_id');
+        if ($postId) {
+            $target=Post::published()->findOrFail($postId);
+            abort_if($target->slug===$slug,404);
+            return redirect()->route('news.show',$target->slug,301);
+        }
         $post = Post::published()->with('author')->where('slug', $slug)->firstOrFail();
 
         return view('public.news-show', ['post' => $post]);

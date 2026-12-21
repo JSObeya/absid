@@ -9,6 +9,12 @@
     </div>
 </div>
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <form class="mb-6 flex flex-wrap gap-3">
+        @foreach(['q'=>'Title or tag','category'=>'Category','author'=>'Author'] as $key=>$label)
+            <label>{{ $label }} <input class="max-w-full rounded-lg" name="{{ $key }}" value="{{ request($key) }}"></label>
+        @endforeach
+        <button class="rounded-lg bg-green-900 px-4 py-2 text-white">Search news</button>
+    </form>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         @forelse($posts as $post)
             <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col justify-between shadow-xs">

@@ -4,8 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', $absidBrand['org_short_name'].' — Association of Benue Solar Installers and Dealers')</title>
-    <meta name="description" content="@yield('meta_description', 'Official website and membership management portal of the Association of Benue Solar Installers and Dealers (ABSID).')">
+    @php
+        $siteDefaults=\App\Models\SystemSetting::getValue('website_defaults',[]);
+        $defaultDescription=$siteDefaults['description']??'Official website and membership management portal of the Association of Benue Solar Installers and Dealers (ABSID).';
+        $defaultTitle=$siteDefaults['title']??$absidBrand['org_short_name'].' — Association of Benue Solar Installers and Dealers';
+    @endphp
+    <title>@yield('title', e($defaultTitle))</title>
+    <meta name="description" content="@yield('meta_description', e($defaultDescription))">
     @php
         $seoItem = request()->routeIs('page.show') ? ($page ?? null) : (request()->routeIs('news.show') ? ($post ?? null) : null);
     @endphp
@@ -15,9 +20,12 @@
     @if($seoItem?->social_image_id)
         <meta property="og:image" content="{{ route('media.file',$seoItem->social_image_id) }}">
     @endif
+    @if($seoItem && $seoItem->indexable)
+        <script type="application/ld+json">{!! json_encode(['@context'=>'https://schema.org','@type'=>request()->routeIs('news.show')?'Article':'WebPage','name'=>$seoItem->title,'url'=>url()->current(),'datePublished'=>$seoItem->published_at?->toIso8601String()],JSON_HEX_TAG|JSON_HEX_AMP|JSON_THROW_ON_ERROR) !!}</script>
+    @endif
     <link rel="canonical" href="{{ url()->current() }}">
     <meta property="og:title" content="@yield('title', $absidBrand['org_full_name'])">
-    <meta property="og:description" content="@yield('meta_description', 'Powering a Sustainable Future Through Professional Excellence.')">
+    <meta property="og:description" content="@yield('meta_description', e($defaultDescription))">
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ url()->current() }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">

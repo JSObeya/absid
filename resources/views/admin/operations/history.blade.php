@@ -11,6 +11,10 @@
                 <summary class="cursor-pointer">Search and social sharing</summary>
                 <form method="post" action="{{ route('admin.cms.change',[$kind,$item,'seo']) }}" class="grid gap-3 pt-4">
                     @csrf
+                    @if($kind==='posts')
+                    <label>Article slug (previous URLs redirect here)<input name="slug" class="block w-full text-slate-900" value="{{ $item->slug }}"></label>
+                    @endif
+                    <p>Canonical URL follows the current public slug.</p>
                     <label>Search title <input class="block w-full text-slate-900" name="meta_title" maxlength="180" value="{{ $item->meta_title }}"></label>
                     <label>Description <textarea class="block w-full text-slate-900" name="meta_description" maxlength="320">{{ $item->meta_description }}</textarea></label>
                     <label>Sharing image
@@ -66,7 +70,8 @@
             </label>
             <label>Expires in Lagos <input name="expires_at" class="text-slate-900" type="datetime-local" value="{{ $item->expires_at?->timezone('Africa/Lagos')->format('Y-m-d\TH:i') }}"></label>
             @if($kind==='posts')
-                <label>Tags, comma separated <input class="text-slate-900" name="tags" maxlength="500" value="{{ $item->tags }}"></label>
+                <label>Tags, comma separated <input class="text-slate-900" name="tags" list="tag-list" maxlength="500" value="{{ $item->tags }}"></label>
+                <datalist id="tag-list">@foreach(explode(',',\App\Models\SystemSetting::getValue('website_defaults',[])['tags']??'') as $tag)<option value="{{ trim($tag) }}"></option>@endforeach</datalist>
                 <label><input name="is_featured" type="checkbox" value="1" @checked($item->is_featured)> Feature on homepage</label>
             @else
                 <label>Template <select name="template" class="text-slate-900"><option value="standard">Standard</option><option value="reading" @selected($item->template==='reading')>Narrow reading column</option></select></label>

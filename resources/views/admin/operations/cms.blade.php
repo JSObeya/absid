@@ -3,6 +3,20 @@
 @section('page_title', 'Content Management, News & Public Enquiries')
 
 @section('content')
+@php($defaults=\App\Models\SystemSetting::getValue('website_defaults',[]))
+@php($extraCategories=array_filter(array_map('trim',explode(',',$defaults['categories']??'technical_article,press_release,conference_report,partner_activity'))))
+@can('cms.publish')
+<details class="rounded-xl border p-4">
+<summary>Website SEO and article categories</summary>
+<form method="post" action="{{ route('admin.cms.defaults') }}" class="grid gap-3 py-3">
+@csrf
+@foreach(['title'=>'Fallback title','description'=>'Default meta description','categories'=>'Additional article categories, comma separated','tags'=>'Suggested tags, comma separated'] as $key=>$label)
+<label>{{ $label }}<input class="block w-full text-slate-900" name="{{ $key }}" value="{{ $defaults[$key]??($key==='categories'?implode(',',$extraCategories):'') }}"></label>
+@endforeach
+<button class="underline">Save defaults</button>
+</form>
+</details>
+@endcan
 @include('admin.operations.public-information')
 <a class="underline" href="{{ route('admin.cms.index',['mine'=>1]) }}">My pending reviews</a> · <a class="underline" href="{{ route('admin.cms.index') }}">All content</a>
 <template id="available-images">
@@ -40,6 +54,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <select name="category" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
                             <option value="announcement">Public Announcement</option>
+                            @foreach($extraCategories as $custom)<option>{{ $custom }}</option>@endforeach
                             <option value="news">Association News</option>
                             <option value="industry_update">Industry Update</option>
                             <option value="training_notice">Training Notice</option>
@@ -105,7 +120,7 @@
                                 <input type="text" name="title" value="{{ $p->title }}" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
                                 <div class="grid grid-cols-2 gap-2">
                                     <select name="category" class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">
-                                        @foreach(['announcement', 'news', 'industry_update', 'training_notice', 'safety_campaign'] as $cat)
+                                        @foreach(['announcement', 'news', 'industry_update', 'training_notice', 'safety_campaign',...$extraCategories,$p->category] as $cat)
                                             <option value="{{ $cat }}" @selected($p->category === $cat)>{{ str_replace('_', ' ', ucfirst($cat)) }}</option>
                                         @endforeach
                                     </select>

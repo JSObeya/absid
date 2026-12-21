@@ -28,6 +28,16 @@ class EditorialController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
+    public function defaults(Request $request)
+    {
+        abort_unless($request->user()->can('cms.manage') && $request->user()->can('cms.publish'),403);
+        $data=$request->validate(['description'=>'nullable|string|max:320','title'=>'nullable|string|max:180',
+            'categories'=>'nullable|string|max:500','tags'=>'nullable|string|max:500']);
+        $setting=\App\Models\SystemSetting::setValue('website_defaults',$data,'cms','json',false,$request->user()->id);
+        app(\App\Services\Security\AuditLogService::class)->log('cms.defaults_saved',$setting);
+        return back()->with('success','Website defaults saved.');
+    }
+
     public function bulk(Request $request, string $kind)
     {
         abort_unless($request->user()->can('cms.publish') && $request->user()->can('cms.manage'), 403);
@@ -118,6 +128,11 @@ class EditorialController extends Controller
                 if (! empty($input['social_image_id'])) {
                     MediaItem::where('is_published', true)->whereNull('archived_at')
                         ->where('mime', 'like', 'image/%')->findOrFail($input['social_image_id']);
+                }
+                if ($kind==='posts' && $request->filled('slug') && $item->slug!==$request->input('slug')) {
+                    $request->validate(['slug'=>['required','string','max:160','regex:/^[a-z0-9]+(-[a-z0-9]+)*$/D','unique:posts,slug','unique:post_aliases,slug']]);
+                    DB::table('post_aliases')->insert(['slug'=>$item->slug,'post_id'=>$item->id]);
+                    $input['slug']=$request->input('slug');
                 }
                 $input['indexable'] = $request->boolean('indexable');
                 $item->update($input);
