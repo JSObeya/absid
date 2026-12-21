@@ -89,6 +89,7 @@ class MediaLibraryController extends Controller
             if ($action==='publish' && !$item->clearance) abort(409,'Record clearance before publication.');
             if ($action==='edit' && $item->is_published && !$request->filled('clearance')) abort(409,'Keep the publication clearance.');
             if (in_array($action,['delete','replace','archive']) || ($action==='edit' && $request->has('gallery_album_id') && $request->integer('gallery_album_id')!=(int)$item->gallery_album_id)) {
+                abort_if(DB::table('executive_appointments')->where('portrait_id',$item->id)->exists(),409,'Remove the portrait reference first.');
                 abort_if(DB::table('gallery_albums')->where('cover_id',$item->id)->exists(),409,'Change the cover first.');
             }
             if (in_array($action, ['delete', 'replace', 'archive'], true)) {

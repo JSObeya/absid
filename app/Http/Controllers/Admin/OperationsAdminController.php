@@ -784,6 +784,25 @@ class OperationsAdminController extends Controller
         return back()->with('success', "CMS page [{$page->title}] saved.");
     }
 
+    public function approveProfile(Request $request, ExecutiveAppointment $appointment)
+    {
+        abort_unless($request->user()->can('cms.manage') && $request->user()->can('cms.publish'),403);
+        $data=$request->validate(['public_bio'=>'nullable|string|max:2000','portrait_id'=>'nullable|integer','approved'=>'nullable|boolean']);
+        DB::transaction(function () use ($data,$appointment,$request) {
+            $profile=ExecutiveAppointment::lockForUpdate()->findOrFail($appointment->id);
+            if (!empty($data['portrait_id'])) {
+                MediaItem::where('is_published',true)->whereNull('archived_at')->whereNotNull('clearance')
+                    ->where('is_illustrative',false)->where('mime','like','image/%')->lockForUpdate()->findOrFail($data['portrait_id']);
+            }
+            $profile->public_bio=$data['public_bio']??null;
+            $profile->portrait_id=$data['portrait_id']??null;
+            $profile->profile_approved_by=$request->boolean('approved')?$request->user()->id:null;
+            $profile->save();
+            $this->audit->log('cms.profile_saved',$profile,null,['approved'=>$request->boolean('approved')]);
+        });
+        return back()->with('success','Public profile saved.');
+    }
+
     public function storeAnnouncement(Request $request): RedirectResponse
     {
         abort_unless($request->user()->can('cms.manage'), 403);
@@ -791,6 +810,8 @@ class OperationsAdminController extends Controller
         abort_unless($request->user()->can('cms.publish'), 403);
         $data = $request->validate([
             'title' => 'required|string|max:200', 'body' => 'required|string|max:2000',
+            'attachment'=>'nullable|file|extensions:pdf|mimes:pdf|max:4096',
+            'id'=>'nullable|integer',
             'audience' => 'sometimes|in:'.implode(',', Announcement::AUDIENCES),
             'category' => 'sometimes|in:'.implode(',', Announcement::CATEGORIES),
             'priority' => 'sometimes|integer|between:0,2',
@@ -804,8 +825,25 @@ class OperationsAdminController extends Controller
         if ($data['expires_at'] && $data['expires_at'] <= $data['published_at']) {
             return back()->withErrors(['expires_at' => 'Select an expiry after publication.']);
         }
-        $notice = Announcement::create($data + ['created_by' => $request->user()->id, 'is_published' => true]);
-        $this->audit->log('cms.announcement_created', $notice, null, ['audience' => $notice->audience]);
+        DB::transaction(function () use ($request,$data) {
+            $notice=$request->filled('id')?Announcement::lockForUpdate()->findOrFail($request->integer('id')):new Announcement;
+            $record=function () use ($notice,$request) {
+                DB::table('announcement_history')->insert(['announcement_id'=>$notice->id,'actor_id'=>$request->user()->id,
+                    'snapshot'=>json_encode($notice->getAttributes(),JSON_THROW_ON_ERROR),'created_at'=>now()]);
+            };
+            if ($notice->exists && !DB::table('announcement_history')->where('announcement_id',$notice->id)->exists()) $record();
+            unset($data['attachment'],$data['id']);
+            if (!$notice->exists) $notice->created_by=$request->user()->id;
+            if ($request->boolean('remove_file')) $notice->attachment=null;
+            if ($request->hasFile('attachment')) {
+                $notice->attachment=$this->privateFiles->store($request->file('attachment'),'notice-files',['application/pdf'],4096)['path'];
+            }
+            $notice->fill($data);
+            $notice->is_published=!$request->boolean('hidden');
+            $notice->save();
+            $record();
+            $this->audit->log('cms.announcement_saved',$notice,null,['audience'=>$notice->audience]);
+        });
 
         return back()->with('success', 'Announcement saved.');
     }

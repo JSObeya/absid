@@ -3,6 +3,7 @@
 @section('page_title', 'Content Management, News & Public Enquiries')
 
 @section('content')
+@include('admin.operations.public-information')
 <a class="underline" href="{{ route('admin.cms.index',['mine'=>1]) }}">My pending reviews</a> · <a class="underline" href="{{ route('admin.cms.index') }}">All content</a>
 <template id="available-images">
 @foreach(\App\Models\MediaItem::where('is_published',true)->whereNull('archived_at')->where('mime','like','image/%')->get() as $image)
@@ -282,7 +283,9 @@
         <div class="space-y-6">
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
                 <h2 class="font-bold text-base mb-4">Post Member Dashboard Announcement</h2>
-                <form method="POST" action="{{ route('admin.cms.announcements.store') }}" class="space-y-3 text-sm">
+                <form method="POST" action="{{ route('admin.cms.announcements.store') }}" enctype="multipart/form-data" class="space-y-3 text-sm">
+                    <label>Notice PDF <input type="file" name="attachment" accept=".pdf"></label>
+                    <label><input type="checkbox" name="hidden" value="1"> Save without publishing</label>
                     @csrf
                     <label>Audience
                         <select name="audience" class="text-slate-900">

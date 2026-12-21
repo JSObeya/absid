@@ -48,6 +48,8 @@
                     <div class="rounded-xl border border-slate-200 p-5 bg-[#F8FAFC]">
                         <p class="text-xs font-bold uppercase text-[#16A34A]">{{ $exec->title }}</p>
                         <p class="text-base font-bold text-[#0F172A] mt-1">{{ $exec->user?->name }}</p>
+                        @if($exec->portrait_id)<img class="w-32 rounded-lg" alt="{{ $exec->user?->name }}" src="{{ route('media.file',$exec->portrait_id) }}">@endif
+                        <p class="whitespace-pre-line">{{ $exec->public_bio }}</p>
                         <p class="text-xs text-slate-500 mt-1">Appointed {{ $exec->appointed_at->format('M Y') }}</p>
                     </div>
                 @endforeach

@@ -4,7 +4,7 @@
 
 @section('content')
 @foreach($publicNotices as $notice)
-    <aside class="bg-emerald-50 px-5 py-3 text-center text-slate-900"><strong>{{ $notice->title }}</strong> {{ $notice->body }}</aside>
+    <aside class="bg-emerald-50 px-5 py-3 text-center text-slate-900"><strong>{{ $notice->title }}</strong> {{ $notice->body }} @if($notice->attachment)<a class="underline" href="{{ route('notice.file',$notice->id) }}">Download notice PDF</a>@endif</aside>
 @endforeach
 @foreach($siteLayout['sections'] as $sectionId)
 @switch($sectionId)

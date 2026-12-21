@@ -187,16 +187,23 @@ class CmsWorkflowTest extends TestCase
     {
         $this->seed(ProductionSeeder::class);
         $this->actingAs(User::factory()->create(['email_verified_at' => now()])->assignRole('public_relations_officer'));
+        Storage::fake('private');
         foreach (['public', 'executives', 'members', 'applicants'] as $target) {
             $this->post(route('admin.cms.announcements.store'), [
+                'attachment'=>UploadedFile::fake()->createWithContent('notice.pdf',"%PDF-1.4\n%%EOF"),
                 'title' => 'Notice-'.$target, 'audience' => $target, 'body' => 'Message',
                 'expires_at' => now()->addDay()->timezone('Africa/Lagos')->format('Y-m-d\TH:i'),
             ])->assertSessionHasNoErrors();
         }
+        $file=fn ($audience)=>route('notice.file',\App\Models\Announcement::whereTitle('Notice-'.$audience)->firstOrFail()->id);
+        $this->get(route('admin.cms.index'))->assertOk()->assertSee('Edit announcements');
+        $this->get($file('public'))->assertOk();
+        $this->get($file('executives'))->assertNotFound();
         $this->get(route('home'))->assertSee('Notice-public')->assertDontSee('Notice-executives')->assertDontSee('Notice-members');
         $this->actingAs(User::factory()->create(['email_verified_at' => now()])->assignRole('applicant'))
             ->get(route('member.dashboard'))->assertSee('Notice-applicants')->assertDontSee('Notice-members')->assertDontSee('Notice-executives');
         $this->travel(2)->days();
+        $this->get($file('public'))->assertNotFound();
         $this->get(route('home'))->assertDontSee('Notice-public');
     }
 

@@ -49,6 +49,7 @@ Route::get('/resources/{slug}/download', [PublicSiteController::class, 'resource
 Route::get('/news', [PublicSiteController::class, 'newsIndex'])->name('news.index');
 Route::get('/news/{slug}', [PublicSiteController::class, 'newsShow'])->name('news.show');
 
+Route::get('/announcements/{id}/file',[PublicSiteController::class,'noticeFile'])->whereNumber('id')->middleware(['active.user','2fa'])->name('notice.file');
 Route::get('/gallery', [PublicSiteController::class, 'gallery'])->name('gallery.index');
 Route::get('/partners', [PublicSiteController::class, 'partners'])->name('partners.index');
 Route::get('/welfare', [PublicSiteController::class, 'welfareInfo'])->name('welfare.public');
@@ -294,6 +295,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/cms/faqs/{faq}/reorder', [OperationsAdminController::class, 'reorderFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.reorder');
         Route::post('/cms/enquiries/{enquiry}/resolve', [OperationsAdminController::class, 'resolveEnquiry'])->name('cms.enquiries.resolve');
         Route::post('/cms/tickets/{ticket}/reply', [OperationsAdminController::class, 'replySupportTicket'])->name('cms.tickets.reply');
+        Route::post('/cms/profile/{appointment}', [OperationsAdminController::class,'approveProfile'])->name('cms.profile');
         Route::post('/cms/announcements', [OperationsAdminController::class, 'storeAnnouncement'])->name('cms.announcements.store');
 
         // Users, Roles, Executive Appointments, Settings, Audit Logs

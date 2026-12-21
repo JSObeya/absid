@@ -74,12 +74,13 @@ class PublicSiteController extends Controller
             'vision' => SystemSetting::getValue('org_vision'),
             'mission' => SystemSetting::getValue('org_mission'),
             'objectives' => SystemSetting::getValue('org_objectives', []),
-            'executives' => ExecutiveAppointment::with('user')
+            'executives' => ExecutiveAppointment::with('user:id,name')->whereNotNull('profile_approved_by')
+                ->whereDate('appointed_at','<=',today())->where(fn ($q)=>$q->whereNull('ended_at')->orWhereDate('ended_at','>=',today()))
                 ->where('is_active', true)
                 ->orderBy('appointed_at')
                 ->get(),
-            'governancePages' => Page::unexpired()->whereIn('slug', ['code-of-conduct', 'privacy-policy', 'terms-of-use'])
-                ->where('status', 'published')->get(),
+            'governancePages' => Page::unexpired()->whereIn('slug', ['code-of-conduct', 'privacy-policy', 'terms-of-use','constitution','governance-policies','official-resolutions','organizational-structure'])
+                ->where('status', 'published')->where(fn ($q)=>$q->whereNull('published_at')->orWhere('published_at','<=',now()))->get(),
         ]);
     }
 
@@ -385,6 +386,16 @@ class PublicSiteController extends Controller
         $post = Post::published()->with('author')->where('slug', $slug)->firstOrFail();
 
         return view('public.news-show', ['post' => $post]);
+    }
+
+    public function noticeFile(Request $request,int $id)
+    {
+        $notice=\App\Models\Announcement::visibleTo($request->user())->findOrFail($id);
+        abort_unless(preg_match('~\Anotice-files/[a-f0-9-]+\.pdf\z~i',$notice->attachment??'')
+            && Storage::disk('private')->exists($notice->attachment),404);
+        return Storage::disk('private')->download($notice->attachment,'notice-'.$id.'.pdf',[
+            'Content-Type'=>'application/pdf','X-Content-Type-Options'=>'nosniff','Cache-Control'=>'private, no-store',
+        ]);
     }
 
     public function gallery(): View

@@ -175,7 +175,7 @@
             @forelse($announcements as $ann)
                 <div class="py-3 border-b border-slate-100 dark:border-slate-800 last:border-0">
                     <p class="text-sm font-semibold">{{ $ann->title }}</p>
-                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">{{ $ann->body }}</p>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">{{ $ann->body }} @if($ann->attachment)<a class="underline" href="{{ route('notice.file',$ann->id) }}">Download notice PDF</a>@endif</p>
                 </div>
             @empty
                 <p class="text-sm text-slate-500">No announcements published yet.</p>
