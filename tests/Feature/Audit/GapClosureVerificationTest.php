@@ -6,11 +6,14 @@ use App\Enums\ApplicationStatus;
 use App\Enums\InvoiceType;
 use App\Enums\PaymentProvider;
 use App\Enums\PaymentStatus;
-use App\Exceptions\WorkflowException;
+use App\Http\Controllers\Admin\ResourceReviewController;
+use App\Models\AuthorizedSignatory;
 use App\Models\ContactEnquiry;
 use App\Models\ExecutiveAppointment;
 use App\Models\MembershipCategory;
+use App\Models\Page;
 use App\Models\Partner;
+use App\Models\Post;
 use App\Models\ResourceCategory;
 use App\Models\SupportTicket;
 use App\Models\SystemSetting;
@@ -153,7 +156,7 @@ class GapClosureVerificationTest extends TestCase
         $res = TechnicalResource::where('title', 'DC Arc Fault Protection Guide')->firstOrFail();
         $this->assertSame('pending_review', $res->review_status);
 
-        $this->actingAs($superAdmin)->post(route('admin.resources.approve', $res), ['version'=>1,'checks'=>\App\Http\Controllers\Admin\ResourceReviewController::CHECKS])->assertRedirect();
+        $this->actingAs($superAdmin)->post(route('admin.resources.approve', $res), ['version' => 1, 'checks' => ResourceReviewController::CHECKS])->assertRedirect();
         $this->assertSame('approved', $res->fresh()->review_status);
 
         // DEF-08: Partnership activity logging
@@ -211,14 +214,14 @@ class GapClosureVerificationTest extends TestCase
         $this->actingAs($applicant)->get(route('member.invoices.index'))->assertOk()->assertSee('Pay via Flutterwave');
 
         // DEF-18: CMS draft Post & Page publish actions + FAQ toggle
-        $draftPost = \App\Models\Post::create([
+        $draftPost = Post::create([
             'title' => 'Draft Safety Bulletin', 'slug' => 'draft-safety-bulletin',
             'category' => 'safety_campaign', 'body' => '<p>Draft text.</p>', 'status' => 'draft', 'author_id' => $proOfficer->id,
         ]);
         $this->actingAs($proOfficer)->post(route('admin.cms.posts.publish', $draftPost))->assertRedirect();
         $this->assertSame('published', $draftPost->fresh()->status);
 
-        $draftPage = \App\Models\Page::create([
+        $draftPage = Page::create([
             'title' => 'Governance Draft', 'slug' => 'governance-draft',
             'body' => '<p>Governance.</p>', 'status' => 'draft', 'created_by' => $proOfficer->id,
         ]);
@@ -226,7 +229,7 @@ class GapClosureVerificationTest extends TestCase
         $this->assertSame('published', $draftPage->fresh()->status);
 
         // DEF-19: Draft Signatory approval route works
-        $draftSig = \App\Models\AuthorizedSignatory::create([
+        $draftSig = AuthorizedSignatory::create([
             'name' => 'Engr. Draft Officer', 'title' => 'President', 'is_approved' => false, 'is_active' => true,
         ]);
         $this->actingAs($superAdmin)->post(route('admin.certificates.signatories.approve', $draftSig))->assertRedirect();

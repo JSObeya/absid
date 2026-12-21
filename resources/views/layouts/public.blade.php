@@ -6,6 +6,15 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $absidBrand['org_short_name'].' — Association of Benue Solar Installers and Dealers')</title>
     <meta name="description" content="@yield('meta_description', 'Official website and membership management portal of the Association of Benue Solar Installers and Dealers (ABSID).')">
+    @php
+        $seoItem = request()->routeIs('page.show') ? ($page ?? null) : (request()->routeIs('news.show') ? ($post ?? null) : null);
+    @endphp
+    @if(($seoItem && !$seoItem->indexable) || request()->routeIs('admin.*') || (isset($resource) && $resource->access_level !== 'public'))
+        <meta name="robots" content="noindex, nofollow">
+    @endif
+    @if($seoItem?->social_image_id)
+        <meta property="og:image" content="{{ route('media.file',$seoItem->social_image_id) }}">
+    @endif
     <link rel="canonical" href="{{ url()->current() }}">
     <meta property="og:title" content="@yield('title', $absidBrand['org_full_name'])">
     <meta property="og:description" content="@yield('meta_description', 'Powering a Sustainable Future Through Professional Excellence.')">

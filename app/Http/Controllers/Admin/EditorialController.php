@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MediaItem;
 use App\Services\ContentRevisionService;
 use App\Services\Security\HtmlSanitizerService;
 use Illuminate\Http\Request;
@@ -16,21 +17,27 @@ class EditorialController extends Controller
 
     public function history(Request $request, string $kind, int $id)
     {
-        abort_unless($request->user()->can('cms.manage'), 403);
+        abort_unless($request->user()->canAny(['cms.manage','cms.revisions.view']), 403);
         $model = ContentRevisionService::TYPES[$kind] ?? abort(404);
         $item = $model::findOrFail($id);
+        $images = MediaItem::where('is_published', true)->whereNull('archived_at')
+            ->where('mime', 'like', 'image/%')->orderBy('title')->pluck('title', 'id');
         $versions = $this->revisions->history($kind, $id)->orderByDesc('version')->paginate(10);
 
-        return response()->view('admin.operations.history', compact('item', 'kind', 'versions'))
+        return response()->view('admin.operations.history', compact('item', 'kind', 'versions', 'images'))
             ->header('Cache-Control', 'private, no-store');
     }
 
     public function change(Request $request, string $kind, int $id, string $operation)
     {
         $actor = $request->user();
-        abort_unless($actor->can('cms.manage'), 403);
+        abort_unless($actor->can('cms.manage') || ($actor->can('cms.revisions.view') && match ($operation) {
+            'seo' => $actor->can('cms.seo.manage'),
+            'restore' => $actor->can('cms.revisions.restore'),
+            default => false,
+        }),403);
         $model = ContentRevisionService::TYPES[$kind] ?? abort(404);
-        $request->validate(['comment' => ['nullable','string','max:2000']]);
+        $request->validate(['comment' => ['nullable', 'string', 'max:2000']]);
         DB::transaction(function () use ($actor, $model, $request, $id, $kind, $operation) {
             $item = $model::lockForUpdate()->findOrFail($id);
             if ($operation === 'restore') {
@@ -45,9 +52,27 @@ class EditorialController extends Controller
                     $snapshot['body'] = app(HtmlSanitizerService::class)->sanitize($snapshot['body']);
                     $item->fill($snapshot)->update(['status' => 'draft', 'approved_by' => null, 'published_at' => null]);
                 }
+
                 return;
             }
             abort_if($kind === 'faqs', 404);
+            if ($operation === 'seo') {
+                abort_unless($actor->can('cms.publish'), 403);
+                $input = $request->validate([
+                    'meta_title' => 'nullable|string|max:180',
+                    'meta_description' => 'nullable|string|max:320',
+                    'social_image_id' => 'nullable|integer',
+                    'indexable' => 'nullable|boolean',
+                ]);
+                if (! empty($input['social_image_id'])) {
+                    MediaItem::where('is_published', true)->whereNull('archived_at')
+                        ->where('mime', 'like', 'image/%')->findOrFail($input['social_image_id']);
+                }
+                $input['indexable'] = $request->boolean('indexable');
+                $item->update($input);
+
+                return;
+            }
             if ($operation === 'duplicate') {
                 $copy = $item->replicate();
                 $copy->slug = Str::limit($item->slug, 150, '').'-'.Str::lower(Str::random(10));
@@ -60,6 +85,7 @@ class EditorialController extends Controller
                     $copy->author_id = $actor->id;
                 }
                 $copy->fill(['status' => 'draft', 'published_at' => null, 'approved_by' => null])->save();
+
                 return;
             }
             $pending = $kind === 'pages' ? 'pending_approval' : 'pending_review';
@@ -67,11 +93,11 @@ class EditorialController extends Controller
                 abort_unless($actor->can('cms.publish'), 403);
             }
             [$from, $to] = match ($operation) {
-                'submit' => [['draft','changes_requested'], $pending],
+                'submit' => [['draft', 'changes_requested'], $pending],
                 'approve' => [[$pending], 'approved'],
                 'correct' => [[$pending], 'changes_requested'],
                 'schedule' => [['approved'], 'scheduled'],
-                'reopen' => [['archived','scheduled','approved'], 'draft'],
+                'reopen' => [['archived', 'scheduled', 'approved'], 'draft'],
                 default => abort(404),
             };
             abort_unless(in_array($item->status, $from, true), 409);
@@ -89,6 +115,7 @@ class EditorialController extends Controller
                 'approved_by' => $operation === 'approve' ? $actor->id : ($date ? $item->approved_by : null),
             ]);
         });
+
         return back()->with('success', 'Content updated.');
     }
 }

@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-CChE4eeI.css",
+    "file": "assets/app-CaGejpxd.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -9,9 +9,21 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CovcOBro.js",
+    "file": "assets/app-CPmLPFEr.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/editor.js"
+    ]
+  },
+  "resources/js/editor.js": {
+    "file": "assets/editor-CR5OXxCz.js",
+    "name": "editor",
+    "src": "resources/js/editor.js",
+    "isDynamicEntry": true,
+    "css": [
+      "assets/editor-Bf4bJ6eu.css"
+    ]
   }
 }

@@ -13,72 +13,75 @@ use Illuminate\Support\Facades\Storage;
 
 class MediaLibraryController extends Controller
 {
-    public const RULES = ['file','mimes:jpg,jpeg,png,webp,pdf','extensions:jpg,jpeg,png,webp,pdf','max:4096'];
+    public const RULES = ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'extensions:jpg,jpeg,png,webp,pdf', 'max:4096'];
 
     public function index(Request $request)
     {
         $q = trim($request->string('q'));
-        $items = MediaItem::when($q !== '', fn ($query) => $query->where('title','like',"%$q%")->orWhere('album','like',"%$q%"))
+        $items = MediaItem::when($q !== '', fn ($query) => $query->where('title', 'like', "%$q%")->orWhere('album', 'like', "%$q%"))
             ->latest('id')->paginate(15)->withQueryString();
 
-        return view('admin.operations.media', compact('items','q'));
+        return view('admin.operations.media', compact('items', 'q'));
     }
 
     public function file(Request $request, MediaItem $media)
     {
         abort_unless(($media->is_published && ! $media->archived_at)
-            || ($request->user()?->can('admin.access') && $request->user()->can('cms.manage')), 404);
+            || ($request->user()?->can('admin.access') && $request->user()->canAny(['cms.manage','cms.media.manage'])), 404);
         $path = $media->file_path;
-        abort_unless(preg_match('~\Agallery/[a-zA-Z0-9_-]+\.(pdf|jpe?g|png|webp)\z~i', $path),404);
+        abort_unless(preg_match('~\Agallery/[a-zA-Z0-9_-]+\.(pdf|jpe?g|png|webp)\z~i', $path), 404);
         $disk = Storage::disk('private');
         if (! $disk->exists($path) && ! $media->mime) {
             $disk = Storage::disk('public');
         }
-        abort_unless($disk->exists($path),404);
-        $headers = ['Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff'];
+        abort_unless($disk->exists($path), 404);
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
+
         return $media->mime === 'application/pdf'
-            ? $disk->download($path,'document-'.$media->id.'.pdf',$headers)
-            : $disk->response($path,null,$headers);
+            ? $disk->download($path, 'document-'.$media->id.'.pdf', $headers)
+            : $disk->response($path, null, $headers);
     }
 
     public function change(Request $request, MediaItem $media, AuditLogService $audit)
     {
         $data = $request->validate([
-            'operation'=>'required|in:edit,publish,archive,delete,replace',
-            'title'=>'required_if:operation,edit|string|max:180',
-            'alt_text'=>'required_if:operation,edit|string|max:255',
-            'caption'=>'nullable|string|max:500','source'=>'nullable|string|max:255',
-            'position'=>'integer|between:0,99999','album'=>'nullable|string|max:100',
-            'image'=>['required_if:operation,replace',...self::RULES],
+            'operation' => 'required|in:edit,publish,archive,delete,replace',
+            'title' => 'required_if:operation,edit|string|max:180',
+            'alt_text' => 'required_if:operation,edit|string|max:255',
+            'caption' => 'nullable|string|max:500', 'source' => 'nullable|string|max:255',
+            'position' => 'integer|between:0,99999', 'album' => 'nullable|string|max:100',
+            'image' => ['required_if:operation,replace', ...self::RULES],
         ]);
         $action = $data['operation'];
-        DB::transaction(function () use ($media,$action,$request,$data,$audit) {
+        DB::transaction(function () use ($media, $action, $request, $data, $audit) {
             $item = MediaItem::lockForUpdate()->findOrFail($media->id);
-            abort_if(($item->is_published || $action !== 'edit') && ! $request->user()->can('cms.publish'),403);
-            if (in_array($action,['delete','replace','archive'],true)) {
-                foreach ([Page::class,Post::class] as $model) {
-                    $used = $model::where('body','like','%'.$item->file_path.'%')
-                        ->orWhere('body','like','%/media/files/'.$item->id.'%')
-                        ->when($model === Post::class, fn ($q) => $q->orWhere('featured_image',$item->file_path))->exists();
-                    abort_if($used,409,'This asset is referenced by content.');
+            abort_if(($item->is_published || $action !== 'edit') && ! $request->user()->can('cms.publish'), 403);
+            if (in_array($action, ['delete', 'replace', 'archive'], true)) {
+                foreach ([Page::class, Post::class] as $model) {
+                    $used = $model::where('social_image_id', $item->id)->orWhere('body', 'like', '%'.$item->file_path.'%')
+                        ->orWhere('body', 'like', '%/media/files/'.$item->id.'%')
+                        ->when($model === Post::class, fn ($q) => $q->orWhere('featured_image', $item->file_path))->exists();
+                    abort_if($used, 409, 'This asset is referenced by content.');
                 }
             }
             if ($action === 'delete') {
-                abort_unless($item->archived_at && ! $item->is_published,409,'Archive first.');
+                abort_unless($request->user()->canAny(['cms.manage','cms.media.delete']),403);
+                abort_unless($item->archived_at && ! $item->is_published, 409, 'Archive first.');
                 $item->delete();
             } elseif ($action === 'replace') {
-                abort_if($item->is_published,409,'Archive before replacement.');
+                abort_if($item->is_published, 409, 'Archive before replacement.');
                 $file = $request->file('image');
-                $path = $file->store('gallery','private');
-                abort_unless($path,500);
-                $item->update(['file_path'=>$path,'mime'=>$file->getMimeType(),'bytes'=>$file->getSize()]);
+                $path = $file->store('gallery', 'private');
+                abort_unless($path, 500);
+                $item->update(['file_path' => $path, 'mime' => $file->getMimeType(), 'bytes' => $file->getSize()]);
             } elseif ($action === 'edit') {
-                $item->update(collect($data)->except(['operation','image'])->all());
+                $item->update(collect($data)->except(['operation', 'image'])->all());
             } else {
-                $item->update(['is_published'=>$action==='publish','archived_at'=>$action==='archive' ? now() : null]);
+                $item->update(['is_published' => $action === 'publish', 'archived_at' => $action === 'archive' ? now() : null]);
             }
             $audit->log('cms.media_'.$action,$item);
         });
+
         return back()->with('success','Media library updated.');
     }
 }

@@ -3,6 +3,9 @@
 @section('meta_description', 'Official portal of the Association of Benue Solar Installers and Dealers (ABSID) — promoting sustainable renewable-energy access, technical standards, training, and verified membership.')
 
 @section('content')
+@foreach($publicNotices as $notice)
+    <aside class="bg-emerald-50 px-5 py-3 text-center text-slate-900"><strong>{{ $notice->title }}</strong> {{ $notice->body }}</aside>
+@endforeach
 @foreach($siteLayout['sections'] as $sectionId)
 @switch($sectionId)
 @case(0)
@@ -320,7 +323,7 @@
                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 shrink-0 transition" :class="openFaq === {{ $idx }} ? 'rotate-180' : ''"></i>
                 </button>
                 <div x-show="openFaq === {{ $idx }}" x-cloak class="px-5 pb-4 text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
-                    {{ $faq->answer }}
+                    {!! app(\App\Services\Security\HtmlSanitizerService::class)->sanitize($faq->answer) !!}
                 </div>
             </div>
         @endforeach

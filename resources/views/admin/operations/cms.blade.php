@@ -45,7 +45,7 @@
                         </select>
                     </div>
                     <input type="text" name="excerpt" placeholder="Short SEO Excerpt" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
-                    <textarea name="body" rows="4" required placeholder="Article body (HTML is automatically sanitized against XSS)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"></textarea>
+                    <textarea data-rich-editor name="body" rows="4" required placeholder="Article body (HTML is automatically sanitized against XSS)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"></textarea>
                     <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2 text-sm">Save Article</button>
                 </form>
             </details>
@@ -99,7 +99,7 @@
                                     </select>
                                 </div>
                                 <input type="text" name="excerpt" value="{{ $p->excerpt }}" placeholder="Excerpt" class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1">
-                                <textarea name="body" rows="3" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">{{ $p->body }}</textarea>
+                                <textarea data-rich-editor name="body" rows="3" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">{{ $p->body }}</textarea>
                                 <button type="submit" class="rounded bg-[#14532D] text-white px-3 py-1 font-semibold">Update Article</button>
                             </form>
                         </details>
@@ -128,7 +128,7 @@
                         </select>
                     </div>
                     <input type="text" name="excerpt" placeholder="Short Meta / Excerpt" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
-                    <textarea name="body" rows="4" required placeholder="Page body (XSS-sanitized)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"></textarea>
+                    <textarea data-rich-editor name="body" rows="4" required placeholder="Page body (XSS-sanitized)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"></textarea>
                     <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2 text-sm">Save CMS Page</button>
                 </form>
             </details>
@@ -178,7 +178,7 @@
                                     </select>
                                 </div>
                                 <input type="text" name="excerpt" value="{{ $pg->excerpt }}" placeholder="Excerpt" class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1">
-                                <textarea name="body" rows="3" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">{{ $pg->body }}</textarea>
+                                <textarea data-rich-editor name="body" rows="3" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">{{ $pg->body }}</textarea>
                                 <button type="submit" class="rounded bg-[#14532D] text-white px-3 py-1 font-semibold">Update Page</button>
                             </form>
                         </details>
@@ -199,7 +199,7 @@
                     @csrf
                     <input type="text" name="category" value="membership" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5">
                     <input type="text" name="question" required placeholder="Question" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5">
-                    <textarea name="answer" rows="2" required placeholder="Answer" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"></textarea>
+                    <textarea data-rich-editor name="answer" rows="2" required placeholder="Answer" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"></textarea>
                     <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-4 py-1.5">Save FAQ</button>
                 </form>
             </details>
@@ -240,7 +240,7 @@
                                 @csrf
                                 <input type="text" name="category" value="{{ $fq->category }}" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">
                                 <input type="text" name="question" value="{{ $fq->question }}" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">
-                                <textarea name="answer" rows="2" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">{{ $fq->answer }}</textarea>
+                                <textarea data-rich-editor name="answer" rows="2" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">{{ $fq->answer }}</textarea>
                                 <button type="submit" class="rounded bg-[#14532D] text-white px-3 py-1 font-semibold">Update FAQ</button>
                             </form>
                         </details>
@@ -258,26 +258,26 @@
                 <h2 class="font-bold text-base mb-4">Post Member Dashboard Announcement</h2>
                 <form method="POST" action="{{ route('admin.cms.announcements.store') }}" class="space-y-3 text-sm">
                     @csrf
+                    <label>Audience
+                        <select name="audience" class="text-slate-900">
+                            @foreach(\App\Models\Announcement::AUDIENCES as $audience)<option @selected($audience==='members')>{{ $audience }}</option>@endforeach
+                        </select>
+                    </label>
+                    <label>Category <select name="category" class="text-slate-900">
+                        @foreach(\App\Models\Announcement::CATEGORIES as $category)<option>{{ $category }}</option>@endforeach
+                    </select></label>
+                    <label class="block">Priority <input class="text-slate-900" name="priority" type="number" min="0" max="2" value="0"></label>
+                    <label class="block">Publish in Lagos time <input class="text-slate-900" type="datetime-local" name="published_at"></label>
+                    <label class="block">Expire in Lagos time <input class="text-slate-900" type="datetime-local" name="expires_at"></label>
                     <input type="text" name="title" required placeholder="Announcement Title" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
                     <textarea name="body" rows="3" required placeholder="Announcement message..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"></textarea>
-                    <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2 text-sm">Publish to Dashboard</button>
+                    <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2 text-sm">Publish to selected audience</button>
                 </form>
             </div>
 
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
                 <h2 class="font-bold text-base mb-4">Upload Media Gallery Item</h2>
-                <form id="upload" method="POST" action="{{ route('admin.cms.media.store') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
-                    @csrf
-                    <input type="text" name="title" required placeholder="Photo Title" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
-                    <input type="text" name="alt_text" required placeholder="Accessible Alt Text (required for WCAG 2.2 AA)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
-                    <input type="text" name="caption" placeholder="Caption (optional)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
-                    <input type="file" name="image" required accept=".jpg,.jpeg,.png,.webp,.pdf" class="w-full text-xs">
-                    <div class="flex gap-4">
-                        <label class="flex items-center gap-1.5"><input type="checkbox" name="is_illustrative" value="1"> Illustrative image</label>
-                        <label class="flex items-center gap-1.5"><input type="checkbox" name="is_published" value="1" checked> Publish immediately</label>
-                    </div>
-                    <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-4 py-2 text-sm">Upload Media</button>
-                </form>
+                @include('admin.operations.upload')
             </div>
         </div>
 

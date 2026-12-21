@@ -6,6 +6,24 @@
     <a href="{{ route('admin.cms.index') }}" class="underline">Return to content</a>
     <h1 class="text-xl font-bold">{{ $item->title ?? $item->question }}</h1>
     @if($kind !== 'faqs')
+        @can('cms.publish')
+            <details class="rounded-lg border p-4">
+                <summary class="cursor-pointer">Search and social sharing</summary>
+                <form method="post" action="{{ route('admin.cms.change',[$kind,$item,'seo']) }}" class="grid gap-3 pt-4">
+                    @csrf
+                    <label>Search title <input class="block w-full text-slate-900" name="meta_title" maxlength="180" value="{{ $item->meta_title }}"></label>
+                    <label>Description <textarea class="block w-full text-slate-900" name="meta_description" maxlength="320">{{ $item->meta_description }}</textarea></label>
+                    <label>Sharing image
+                        <select name="social_image_id" class="text-slate-900">
+                            <option value="">None</option>
+                            @foreach($images as $id=>$title)<option value="{{ $id }}" @selected($item->social_image_id===$id)>{{ $title }}</option>@endforeach
+                        </select>
+                    </label>
+                    <label><input type="checkbox" name="indexable" value="1" @checked($item->indexable)> Allow indexing and include in sitemap</label>
+                    <button>Save metadata</button>
+                </form>
+            </details>
+        @endcan
         <p>Current state · {{ ucfirst(str_replace('_',' ', $item->status)) }}</p>
         @php
             $actions = ['duplicate' => 'Duplicate as draft'];

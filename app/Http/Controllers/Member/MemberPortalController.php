@@ -9,7 +9,6 @@ use App\Models\Application;
 use App\Models\ApplicationDocument;
 use App\Models\DirectoryListing;
 use App\Models\EventRegistration;
-use App\Models\Invoice;
 use App\Models\MembershipCategory;
 use App\Models\MembershipCertificate;
 use App\Models\MembershipIdCard;
@@ -19,6 +18,7 @@ use App\Models\SupportTicket;
 use App\Models\SystemSetting;
 use App\Services\Document\CertificateService;
 use App\Services\Document\PrivateFileService;
+use App\Services\Finance\PaymentService;
 use App\Services\Operations\WelfareService;
 use App\Services\Security\AuditLogService;
 use App\Services\Workflow\ApplicationWorkflowService;
@@ -53,7 +53,7 @@ class MemberPortalController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        $announcements = Announcement::where('is_published', true)
+        $announcements = Announcement::visibleTo($user)
             ->latest('published_at')
             ->limit(4)
             ->get();
@@ -254,7 +254,7 @@ class MemberPortalController extends Controller
                 'account_number' => SystemSetting::getValue('bank_account_number', ''),
                 'instructions' => SystemSetting::getValue('bank_instructions', ''),
             ],
-            'sandboxMode' => \App\Services\Finance\PaymentService::sandboxEnabled(),
+            'sandboxMode' => PaymentService::sandboxEnabled(),
         ]);
     }
 

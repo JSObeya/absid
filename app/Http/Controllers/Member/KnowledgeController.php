@@ -11,14 +11,14 @@ class KnowledgeController extends Controller
 {
     public function bookmark(Request $request, TechnicalResource $resource)
     {
-        abort_unless($resource->isPublished(),404);
-        $key = ['user_id'=>$request->user()->id,'resource_id'=>$resource->id];
+        abort_unless($resource->isPublished(), 404);
+        $key = ['user_id' => $request->user()->id, 'resource_id' => $resource->id];
         if ($request->boolean('remove')) {
             DB::table('resource_bookmarks')->where($key)->delete();
         } else {
-            DB::table('resource_bookmarks')->insertOrIgnore($key + ['created_at'=>now()]);
+            DB::table('resource_bookmarks')->insertOrIgnore($key + ['created_at' => now()]);
         }
 
-        return back()->with('success','Saved resources updated.');
+        return back()->with('success', 'Saved resources updated.');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\PublicSite;
 
 use App\Enums\MembershipStatus;
+use App\Http\Controllers\Admin\SiteLayoutController;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\ContactEnquiry;
@@ -27,6 +28,7 @@ use App\Services\Finance\InvoiceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -44,7 +46,8 @@ class PublicSiteController extends Controller
     public function home(): View
     {
         return view('public.home', [
-            'siteLayout' => \App\Http\Controllers\Admin\SiteLayoutController::layout(),
+            'publicNotices' => \App\Models\Announcement::visibleTo()->limit(4)->get(),
+            'siteLayout' => SiteLayoutController::layout(),
             'vision' => SystemSetting::getValue('org_vision'),
             'mission' => SystemSetting::getValue('org_mission'),
             'objectives' => SystemSetting::getValue('org_objectives', []),
@@ -272,13 +275,13 @@ class PublicSiteController extends Controller
     {
         $isMember = $request->user()?->isActiveMember() ?? false;
 
-        $request->validate(['q'=>'nullable|string|max:180','category'=>'nullable|string|max:120','collection'=>'nullable|in:saved,downloads,safety']);
+        $request->validate(['q' => 'nullable|string|max:180', 'category' => 'nullable|string|max:120', 'collection' => 'nullable|in:saved,downloads,safety']);
         $collection = $request->query('collection');
         $resources = TechnicalResource::with('category')
-            ->when($collection === 'safety', fn ($q) => $q->where('is_safety_critical',true))
-            ->when($isMember && in_array($collection,['saved','downloads'],true), function ($query) use ($collection, $request) {
+            ->when($collection === 'safety', fn ($q) => $q->where('is_safety_critical', true))
+            ->when($isMember && in_array($collection, ['saved', 'downloads'], true), function ($query) use ($collection, $request) {
                 $table = $collection === 'saved' ? 'resource_bookmarks' : 'resource_downloads';
-                $query->whereIn('id', \Illuminate\Support\Facades\DB::table($table)->where('user_id',$request->user()->id)->select('resource_id'));
+                $query->whereIn('id', DB::table($table)->where('user_id', $request->user()->id)->select('resource_id'));
             })
             ->released()
             ->when(! $isMember, fn ($q) => $q->where('access_level', 'public'))
@@ -316,7 +319,7 @@ class PublicSiteController extends Controller
         $canManage = $user?->can('resources.manage') || $user?->can('resources.approve_safety');
 
         // Enforce technical approval before public/member download
-        abort_unless(in_array($resource->access_level, ['public','members_only'], true), 403);
+        abort_unless(in_array($resource->access_level, ['public', 'members_only'], true), 403);
         $isApprovedAndPublished = $resource->isPublished();
         if (! $isApprovedAndPublished && ! $canManage) {
             abort(403, 'This technical resource has not been approved for download.');
@@ -347,10 +350,11 @@ class PublicSiteController extends Controller
         }
 
         if ($isApprovedAndPublished && ! $request->isMethod('HEAD')) {
-            \Illuminate\Support\Facades\DB::table('resource_downloads')->insert([
-                'resource_id'=>$resource->id, 'user_id'=>$user?->id, 'version'=>$resource->version, 'created_at'=>now(),
+            DB::table('resource_downloads')->insert([
+                'resource_id' => $resource->id, 'user_id' => $user?->id, 'version' => $resource->version, 'created_at' => now(),
             ]);
         }
+
         return Storage::disk('private')->download($resource->file_path, $safeName, $headers);
     }
 
@@ -377,8 +381,8 @@ class PublicSiteController extends Controller
     {
         return view('public.gallery', [
             'items' => MediaItem::where('is_published', true)->whereNull('archived_at')
-                ->where(fn ($q) => $q->whereNull('mime')->orWhere('mime','like','image/%'))
-                ->when(request()->filled('album'), fn ($q) => $q->where('album',request()->string('album')->toString()))
+                ->where(fn ($q) => $q->whereNull('mime')->orWhere('mime', 'like', 'image/%'))
+                ->when(request()->filled('album'), fn ($q) => $q->where('album', request()->string('album')->toString()))
                 ->orderBy('position')->latest()->paginate(12)->withQueryString(),
         ]);
     }
@@ -421,8 +425,15 @@ class PublicSiteController extends Controller
         return back()->with('success', 'Thank you for contacting ABSID. Your enquiry has been received.');
     }
 
-    public function pageShow(string $slug): View
+    public function pageShow(string $slug): View|RedirectResponse
     {
+        $id = DB::table('page_aliases')->where('slug', $slug)->value('page_id');
+        if ($id) {
+            $target = Page::findOrFail($id);
+            abort_unless($target->isPublished() && $target->slug !== $slug, 404);
+
+            return redirect()->route('page.show', $target->slug, 301);
+        }
         $page = Page::where('slug', $slug)
             ->where('status', 'published')
             ->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))
@@ -440,10 +451,11 @@ class PublicSiteController extends Controller
             route('partners.index'), route('welfare.public'), route('contact.show'),
         ];
 
-        $pages = Page::where('status', 'published')->pluck('slug')->map(fn ($s) => route('page.show', $s))->all();
-        $posts = Post::published()->pluck('slug')->map(fn ($s) => route('news.show', $s))->all();
+        $pages = Page::where('status', 'published')->where('indexable', true)->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))->pluck('slug')->map(fn ($s) => route('page.show', $s))->all();
+        $posts = Post::published()->where('indexable', true)->pluck('slug')->map(fn ($s) => route('news.show', $s))->all();
 
-        $xml = view('public.sitemap', ['urls' => array_merge($staticUrls, $pages, $posts)])->render();
+        $resources = TechnicalResource::released()->where('access_level', 'public')->pluck('slug')->map(fn ($slug) => route('resources.show', $slug))->all();
+        $xml = view('public.sitemap', ['urls' => array_merge($staticUrls, $pages, $posts, $resources)])->render();
 
         return response($xml, 200, ['Content-Type' => 'application/xml']);
     }

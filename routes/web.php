@@ -2,15 +2,23 @@
 
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\ApplicationAdminController;
+use App\Http\Controllers\Admin\CmsDashboardController;
+use App\Http\Controllers\Admin\ContentReportController;
+use App\Http\Controllers\Admin\EditorialController;
 use App\Http\Controllers\Admin\FinanceAdminController;
+use App\Http\Controllers\Admin\MediaLibraryController;
 use App\Http\Controllers\Admin\MemberAndDocumentAdminController;
 use App\Http\Controllers\Admin\OperationsAdminController;
+use App\Http\Controllers\Admin\ResourceReviewController;
+use App\Http\Controllers\Admin\SiteLayoutController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\Member\KnowledgeController;
 use App\Http\Controllers\Member\MemberPortalController;
 use App\Http\Controllers\Payment\PaymentController;
 use App\Http\Controllers\PublicSite\PublicSiteController;
 use App\Http\Controllers\SecureFileController;
+use App\Http\Middleware\EditorialTransaction;
 use Illuminate\Support\Facades\Route;
 
 // ============================================================================
@@ -33,10 +41,10 @@ Route::get('/training', [PublicSiteController::class, 'trainingIndex'])->name('t
 Route::get('/training/{slug}', [PublicSiteController::class, 'trainingShow'])->name('training.show');
 Route::post('/training/{programme}/register', [PublicSiteController::class, 'trainingRegister'])->name('training.register');
 
-Route::get('/media/files/{media}', [\App\Http\Controllers\Admin\MediaLibraryController::class, 'file'])->middleware(['active.user','2fa'])->name('media.file');
-Route::get('/resources', [PublicSiteController::class, 'resourcesIndex'])->middleware(["active.user", "2fa"])->name('resources.index');
-Route::get('/resources/{slug}', [PublicSiteController::class, 'resourceShow'])->middleware(["active.user", "2fa"])->name('resources.show');
-Route::get('/resources/{slug}/download', [PublicSiteController::class, 'resourceDownload'])->middleware(["active.user", "2fa"])->name('resources.download');
+Route::get('/media/files/{media}', [MediaLibraryController::class, 'file'])->middleware(['active.user', '2fa'])->name('media.file');
+Route::get('/resources', [PublicSiteController::class, 'resourcesIndex'])->middleware(['active.user', '2fa'])->name('resources.index');
+Route::get('/resources/{slug}', [PublicSiteController::class, 'resourceShow'])->middleware(['active.user', '2fa'])->name('resources.show');
+Route::get('/resources/{slug}/download', [PublicSiteController::class, 'resourceDownload'])->middleware(['active.user', '2fa'])->name('resources.download');
 
 Route::get('/news', [PublicSiteController::class, 'newsIndex'])->name('news.index');
 Route::get('/news/{slug}', [PublicSiteController::class, 'newsShow'])->name('news.show');
@@ -146,7 +154,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa'])->group(function ()
 
         // Active Registered Members Only
         Route::middleware('active.member')->group(function () {
-            Route::post('/knowledge/{resource}/bookmark', [\App\Http\Controllers\Member\KnowledgeController::class,'bookmark'])->name('knowledge.bookmark');
+            Route::post('/knowledge/{resource}/bookmark', [KnowledgeController::class, 'bookmark'])->name('knowledge.bookmark');
             Route::get('/documents', [MemberPortalController::class, 'documents'])->name('documents.index');
             Route::get('/certificates/{certificate}/preview', [MemberPortalController::class, 'previewCertificate'])->name('certificates.preview');
             Route::get('/certificates/{certificate}/download', [MemberPortalController::class, 'downloadCertificate'])->name('certificates.download');
@@ -231,11 +239,11 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
 
         Route::get('/resources', [OperationsAdminController::class, 'resourcesIndex'])->name('resources.index');
         Route::post('/resources', [OperationsAdminController::class, 'storeResource'])->name('resources.store');
-        Route::controller(\App\Http\Controllers\Admin\ResourceReviewController::class)->group(function () {
+        Route::controller(ResourceReviewController::class)->group(function () {
             Route::post('/resources/categories', 'category')->name('resources.category');
             Route::get('/resources/{resource}/review', 'show')->name('resources.review');
             Route::post('/resources/{resource}/approve', 'decide')->name('resources.approve');
-            Route::post('/resources/{resource}/workflow/{decision}', 'decide')->whereIn('decision',['edit','submit','correct','reject','archive','withdraw','supersede'])->name('resources.decide');
+            Route::post('/resources/{resource}/workflow/{decision}', 'decide')->whereIn('decision', ['edit', 'submit', 'correct', 'reject', 'archive', 'withdraw', 'supersede'])->name('resources.decide');
         });
 
         Route::get('/partners', [OperationsAdminController::class, 'partnersIndex'])->name('partners.index');
@@ -247,38 +255,39 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/welfare/{case}/review', [OperationsAdminController::class, 'reviewWelfare'])->name('welfare.review');
         Route::post('/welfare/{case}/disburse', [OperationsAdminController::class, 'disburseWelfare'])->name('welfare.disburse');
 
-        Route::get('/cms/history/{kind}/{id}', [\App\Http\Controllers\Admin\EditorialController::class, 'history'])->whereNumber('id')->name('cms.history');
-        Route::post('/cms/history/{kind}/{id}/{operation}', [\App\Http\Controllers\Admin\EditorialController::class, 'change'])->whereNumber('id')->name('cms.change');
-        Route::middleware('permission:cms.manage')->controller(\App\Http\Controllers\Admin\SiteLayoutController::class)->group(function () {
+        Route::get('/cms/history/{kind}/{id}', [EditorialController::class, 'history'])->whereNumber('id')->name('cms.history');
+        Route::post('/cms/history/{kind}/{id}/{operation}', [EditorialController::class, 'change'])->whereNumber('id')->name('cms.change');
+        Route::middleware('permission:cms.manage|cms.layout.manage')->controller(SiteLayoutController::class)->group(function () {
             Route::get('/cms/layout', 'edit')->name('cms.layout');
             Route::get('/cms/layout/preview', 'preview')->name('cms.layout.preview');
             Route::post('/cms/layout', 'save')->name('cms.layout.save');
         });
-        Route::get('/cms/overview', \App\Http\Controllers\Admin\CmsDashboardController::class)->name('cms.overview');
+        Route::get('/cms/report', ContentReportController::class)->name('cms.report');
+        Route::get('/cms/overview', CmsDashboardController::class)->name('cms.overview');
         Route::get('/cms', [OperationsAdminController::class, 'cmsIndex'])->name('cms.index');
-        Route::post('/cms/posts', [OperationsAdminController::class, 'storePost'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.posts.store');
-        Route::post('/cms/posts/{post}/update', [OperationsAdminController::class, 'updatePost'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.posts.update');
+        Route::post('/cms/posts', [OperationsAdminController::class, 'storePost'])->middleware(EditorialTransaction::class)->name('cms.posts.store');
+        Route::post('/cms/posts/{post}/update', [OperationsAdminController::class, 'updatePost'])->middleware(EditorialTransaction::class)->name('cms.posts.update');
         Route::get('/cms/posts/{post}/preview', [OperationsAdminController::class, 'previewPost'])->name('cms.posts.preview');
-        Route::post('/cms/posts/{post}/publish', [OperationsAdminController::class, 'publishPost'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.posts.publish');
-        Route::post('/cms/posts/{post}/unpublish', [OperationsAdminController::class, 'unpublishPost'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.posts.unpublish');
-        Route::post('/cms/posts/{post}/archive', [OperationsAdminController::class, 'archivePost'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.posts.archive');
+        Route::post('/cms/posts/{post}/publish', [OperationsAdminController::class, 'publishPost'])->middleware(EditorialTransaction::class)->name('cms.posts.publish');
+        Route::post('/cms/posts/{post}/unpublish', [OperationsAdminController::class, 'unpublishPost'])->middleware(EditorialTransaction::class)->name('cms.posts.unpublish');
+        Route::post('/cms/posts/{post}/archive', [OperationsAdminController::class, 'archivePost'])->middleware(EditorialTransaction::class)->name('cms.posts.archive');
 
-        Route::post('/cms/pages', [OperationsAdminController::class, 'storePage'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.pages.store');
-        Route::post('/cms/pages/{page}/update', [OperationsAdminController::class, 'updatePage'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.pages.update');
+        Route::post('/cms/pages', [OperationsAdminController::class, 'storePage'])->middleware(EditorialTransaction::class)->name('cms.pages.store');
+        Route::post('/cms/pages/{page}/update', [OperationsAdminController::class, 'updatePage'])->middleware(EditorialTransaction::class)->name('cms.pages.update');
         Route::get('/cms/pages/{page}/preview', [OperationsAdminController::class, 'previewPage'])->name('cms.pages.preview');
-        Route::post('/cms/pages/{page}/publish', [OperationsAdminController::class, 'publishPage'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.pages.publish');
-        Route::post('/cms/pages/{page}/unpublish', [OperationsAdminController::class, 'unpublishPage'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.pages.unpublish');
-        Route::post('/cms/pages/{page}/archive', [OperationsAdminController::class, 'archivePage'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.pages.archive');
+        Route::post('/cms/pages/{page}/publish', [OperationsAdminController::class, 'publishPage'])->middleware(EditorialTransaction::class)->name('cms.pages.publish');
+        Route::post('/cms/pages/{page}/unpublish', [OperationsAdminController::class, 'unpublishPage'])->middleware(EditorialTransaction::class)->name('cms.pages.unpublish');
+        Route::post('/cms/pages/{page}/archive', [OperationsAdminController::class, 'archivePage'])->middleware(EditorialTransaction::class)->name('cms.pages.archive');
 
-        Route::middleware('permission:cms.manage')->controller(\App\Http\Controllers\Admin\MediaLibraryController::class)->group(function () {
+        Route::middleware('permission:cms.manage|cms.media.manage')->controller(MediaLibraryController::class)->group(function () {
             Route::get('/cms/media', 'index')->name('cms.media.index');
             Route::post('/cms/media/{media}', 'change')->name('cms.media.change');
         });
         Route::post('/cms/media', [OperationsAdminController::class, 'storeMedia'])->name('cms.media.store');
-        Route::post('/cms/faqs', [OperationsAdminController::class, 'storeFaq'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.faqs.store');
-        Route::post('/cms/faqs/{faq}/update', [OperationsAdminController::class, 'updateFaq'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.faqs.update');
-        Route::post('/cms/faqs/{faq}/toggle', [OperationsAdminController::class, 'toggleFaq'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.faqs.toggle');
-        Route::post('/cms/faqs/{faq}/reorder', [OperationsAdminController::class, 'reorderFaq'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.faqs.reorder');
+        Route::post('/cms/faqs', [OperationsAdminController::class, 'storeFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.store');
+        Route::post('/cms/faqs/{faq}/update', [OperationsAdminController::class, 'updateFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.update');
+        Route::post('/cms/faqs/{faq}/toggle', [OperationsAdminController::class, 'toggleFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.toggle');
+        Route::post('/cms/faqs/{faq}/reorder', [OperationsAdminController::class, 'reorderFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.reorder');
         Route::post('/cms/enquiries/{enquiry}/resolve', [OperationsAdminController::class, 'resolveEnquiry'])->name('cms.enquiries.resolve');
         Route::post('/cms/tickets/{ticket}/reply', [OperationsAdminController::class, 'replySupportTicket'])->name('cms.tickets.reply');
         Route::post('/cms/announcements', [OperationsAdminController::class, 'storeAnnouncement'])->name('cms.announcements.store');

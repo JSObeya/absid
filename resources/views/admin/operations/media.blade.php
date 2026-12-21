@@ -5,8 +5,9 @@
 <form class="mb-5 flex flex-wrap gap-3">
     <input name="q" value="{{ $q }}" placeholder="Title or album" aria-label="Search media" class="rounded text-slate-900">
     <button>Search</button>
-    <a href="{{ route('admin.cms.index') }}#upload" class="underline">Upload a photograph or approved PDF</a>
+    <a href="#upload" class="underline">Upload a photograph or approved PDF</a>
 </form>
+<details class="mb-5" open><summary class="cursor-pointer">Upload media</summary>@include('admin.operations.upload')</details>
 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 @foreach($items as $item)
     <article class="min-w-0 rounded-xl border p-4">

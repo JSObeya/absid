@@ -5,6 +5,7 @@
 @section('content')
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 h-fit">
+        @can('resources.manage')
         <h2 class="font-bold text-base mb-4">Add Technical Resource</h2>
         <form method="POST" action="{{ route('admin.resources.store') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
             @csrf
@@ -35,13 +36,18 @@
             <label><input type="checkbox" name="draft" value="1" checked> Save as draft</label>
             <button type="submit" class="w-full rounded-xl bg-[#14532D] text-white font-semibold py-2.5 text-sm">Save Resource</button>
         </form>
+        @else
+            <p>Filter the library to find submitted resources.</p>
+        @endcan
     </div>
 
     <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
         <h2 class="font-bold text-base mb-4">Knowledge Library</h2>
+        @canany(['resources.manage','resources.manage_categories'])
         <form method="post" action="{{ route('admin.resources.category') }}" class="mb-4 flex flex-wrap gap-3">
             @csrf <input class="rounded text-slate-900" required name="name" placeholder="New category"><button>Add category</button>
         </form>
+        @endcanany
         <form class="flex flex-wrap gap-2">
             <input class="rounded text-slate-900" name="q" value="{{ request('q') }}" placeholder="Find title">
             <select class="rounded text-slate-900" name="resource_category_id"><option value="">Every category</option>
@@ -61,7 +67,7 @@
                         <p class="font-bold">{{ $r->title }}</p>
                         <p class="text-xs text-slate-500">{{ $r->category?->name }} &bull; {{ $r->access_level }} &bull; {{ strtoupper($r->review_status) }}</p>
                     </div>
-                    <a class="underline" href="{{ route('admin.resources.review', $r) }}">Version {{ $r->version }} · Review</a>
+                    @canany(['resources.manage','resources.approve_safety'])<a class="underline" href="{{ route('admin.resources.review', $r) }}">Version {{ $r->version }} · Review</a>@endcanany
                 </div>
             @empty
                 <p class="text-sm text-slate-500">No resources published yet.</p>

@@ -10,7 +10,7 @@ class EditorialTransaction
     public function handle($request, Closure $next)
     {
         return DB::transaction(function () use ($request, $next) {
-            foreach (['page','post','faq'] as $name) {
+            foreach (['page', 'post', 'faq'] as $name) {
                 if ($item = $request->route($name)) {
                     $request->route()->setParameter($name, $item->newQuery()->lockForUpdate()->findOrFail($item->id));
                 }
@@ -19,6 +19,7 @@ class EditorialTransaction
             if ($response->exception ?? null) {
                 throw $response->exception;
             }
+
             return $response;
         });
     }

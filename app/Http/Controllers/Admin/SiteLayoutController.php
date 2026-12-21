@@ -11,8 +11,9 @@ use Illuminate\Validation\ValidationException;
 
 class SiteLayoutController extends Controller
 {
-    public const SECTIONS = ['Hero','Vision and mission','Objectives','Membership fees','Application process','Events, news and resources','Featured members','Partners','FAQs'];
-    public const LINKS = ['home','about','membership.info','directory.index','training.index','resources.index','news.index','partners.index','contact.show','verify.index','register'];
+    public const SECTIONS = ['Hero', 'Vision and mission', 'Objectives', 'Membership fees', 'Application process', 'Events, news and resources', 'Featured members', 'Partners', 'FAQs'];
+
+    public const LINKS = ['home', 'about', 'membership.info', 'directory.index', 'training.index', 'resources.index', 'news.index', 'partners.index', 'contact.show', 'verify.index', 'register'];
 
     public static function layout(bool $draft = false): array
     {

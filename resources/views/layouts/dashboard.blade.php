@@ -108,11 +108,11 @@
                                     <i data-lucide="graduation-cap" class="w-4 h-4"></i> Training &amp; Events
                                 </a>
                             @endcan
-                            @can('resources.manage')
+                            @canany(['resources.manage','resources.approve_safety','resources.manage_categories'])
                                 <a href="{{ route('admin.resources.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('admin.resources.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                     <i data-lucide="book-open" class="w-4 h-4"></i> Technical Resources
                                 </a>
-                            @endcan
+                            @endcanany
                             @can('partners.manage')
                                 <a href="{{ route('admin.partners.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('admin.partners.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                     <i data-lucide="handshake" class="w-4 h-4"></i> Stakeholders &amp; Partners
@@ -123,17 +123,21 @@
                                     <i data-lucide="heart-handshake" class="w-4 h-4"></i> Welfare Cases
                                 </a>
                             @endif
-                            @can('cms.manage')
+                            @canany(['cms.manage','cms.dashboard.view'])
                                 <a href="{{ route('admin.cms.overview') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('admin.cms.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                     <i data-lucide="newspaper" class="w-4 h-4"></i> CMS, News &amp; Enquiries
                                 </a>
-                            @endcan
+                            @endcanany
                         </div>
                     </div>
 
                     <div>
                         <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Governance &amp; Security</p>
                         <div class="space-y-1">
+                            @cannot('cms.manage')
+                                @can('cms.layout.manage')<a class="block p-3" href="{{ route('admin.cms.layout') }}">Homepage and navigation</a>@endcan
+                                @can('cms.media.manage')<a class="block p-3" href="{{ route('admin.cms.media.index') }}">Media library</a>@endcan
+                            @endcannot
                             @can('users.manage_roles')
                                 <a href="{{ route('admin.users.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('admin.users.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                     <i data-lucide="shield" class="w-4 h-4"></i> Users, Roles &amp; Executives

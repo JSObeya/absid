@@ -7,13 +7,39 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Announcement extends Model
 {
-    protected $fillable = ['title', 'body', 'audience', 'is_published', 'published_at', 'created_by'];
+    public const AUDIENCES = ['public', 'members', 'PRO', 'ASS', 'HON', 'applicants', 'executives'];
+
+    public const CATEGORIES = ['general', 'membership', 'training', 'executive', 'safety', 'conference', 'regulatory'];
+
+    public function scopeVisibleTo($query, ?User $user = null)
+    {
+        $audiences = ['public'];
+        if ($user?->is_active) {
+            if ($user->isActiveMember()) {
+                $audiences[] = 'members';
+                $audiences[] = $user->member->category->code;
+            } elseif (! $user->member && $user->hasRole('applicant')) {
+                $audiences[] = 'applicants';
+            }
+            if ($user->executiveAppointments()->where('is_active', true)->whereDate('appointed_at', '<=', today())
+                ->where(fn ($q) => $q->whereNull('ended_at')->orWhereDate('ended_at', '>=', today()))->exists()) {
+                $audiences[] = 'executives';
+            }
+        }
+
+        return $query->whereIn('audience', $audiences)->where('is_published', true)
+            ->where('published_at', '<=', now())
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->orderByDesc('priority')->latest('published_at');
+    }
+
+    protected $fillable = ['expires_at', 'priority', 'category', 'title', 'body', 'audience', 'is_published', 'published_at', 'created_by'];
 
     protected function casts(): array
     {
         return [
             'is_published' => 'boolean',
-            'published_at' => 'datetime',
+            'published_at' => 'datetime', 'expires_at' => 'datetime',
         ];
     }
 

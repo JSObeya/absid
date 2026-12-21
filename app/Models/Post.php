@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Post extends Model
 {
     protected $fillable = [
+        'indexable', 'social_image_id',
         'title', 'slug', 'category', 'excerpt', 'body', 'featured_image',
         'featured_image_alt', 'is_featured', 'status', 'published_at',
         'meta_title', 'meta_description', 'author_id', 'approved_by',

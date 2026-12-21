@@ -2,14 +2,11 @@
 
 namespace Tests\Feature\Audit;
 
-use App\Enums\ApplicationStatus;
-use App\Enums\InvoiceStatus;
 use App\Enums\InvoiceType;
 use App\Enums\MembershipStatus;
 use App\Enums\PaymentProvider;
 use App\Enums\PaymentStatus;
 use App\Exceptions\WorkflowException;
-use App\Models\Application;
 use App\Models\AuthorizedSignatory;
 use App\Models\DocumentTemplate;
 use App\Models\ExecutiveAppointment;
@@ -433,11 +430,11 @@ class SecurityHardening03ATest extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
 
-        $this->post(route('member.knowledge.bookmark',$membersRes))->assertRedirect();
-        $this->get(route('resources.index',['collection'=>'saved']))->assertSee($membersRes->title);
-        $this->assertDatabaseHas('resource_downloads',['user_id'=>$activeMember->user_id,'resource_id'=>$membersRes->id]);
-        $this->post(route('member.knowledge.bookmark',$membersRes),['remove'=>1])->assertRedirect();
-        $this->assertDatabaseMissing('resource_bookmarks',['resource_id'=>$membersRes->id]);
+        $this->post(route('member.knowledge.bookmark', $membersRes))->assertRedirect();
+        $this->get(route('resources.index', ['collection' => 'saved']))->assertSee($membersRes->title);
+        $this->assertDatabaseHas('resource_downloads', ['user_id' => $activeMember->user_id, 'resource_id' => $membersRes->id]);
+        $this->post(route('member.knowledge.bookmark', $membersRes), ['remove' => 1])->assertRedirect();
+        $this->assertDatabaseMissing('resource_bookmarks', ['resource_id' => $membersRes->id]);
 
         // Unapproved safety-critical PDF blocked for public & active member, allowed for authorized officer
         Storage::disk('private')->put('technical-resources/unapproved-safety.pdf', '%PDF-1.4 draft safety');

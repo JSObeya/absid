@@ -29,6 +29,7 @@ use App\Services\Security\AuditLogService;
 use App\Services\Security\HtmlSanitizerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -140,13 +141,13 @@ class OperationsAdminController extends Controller
     // --- TECHNICAL RESOURCES ---
     public function resourcesIndex(Request $request): View
     {
-        abort_unless($request->user()->can('resources.manage'), 403);
+        abort_unless($request->user()->canAny(['resources.manage','resources.approve_safety','resources.manage_categories']), 403);
 
         return view('admin.operations.resources', [
             'resources' => TechnicalResource::with('category')
-                ->when($request->filled('q'), fn ($q) => $q->where('title','like','%'.$request->string('q').'%'))
-                ->when($request->filled('review_status'), fn ($q) => $q->where('review_status',$request->string('review_status')->toString()))
-                ->when($request->filled('resource_category_id'), fn ($q) => $q->where('resource_category_id',$request->integer('resource_category_id')))
+                ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.$request->string('q').'%'))
+                ->when($request->filled('review_status'), fn ($q) => $q->where('review_status', $request->string('review_status')->toString()))
+                ->when($request->filled('resource_category_id'), fn ($q) => $q->where('resource_category_id', $request->integer('resource_category_id')))
                 ->latest()->paginate(15)->withQueryString(),
             'categories' => ResourceCategory::orderBy('sort_order')->get(),
         ]);
@@ -159,12 +160,12 @@ class OperationsAdminController extends Controller
         $validated = $request->validate([
             'resource_category_id' => ['required', 'integer', 'exists:resource_categories,id'],
             'title' => ['required', 'string', 'max:200'],
-            'resource_type' => ['required', 'in:'.implode(',',TechnicalResource::TYPES)],
+            'resource_type' => ['required', 'in:'.implode(',', TechnicalResource::TYPES)],
             'summary' => ['nullable', 'string', 'max:500'],
             'body' => ['nullable', 'string'],
             'external_url' => ['nullable', 'url:http,https', 'max:500'],
-            'publisher' => ['nullable','string','max:255'],
-            'equipment' => ['nullable','string','max:255'],
+            'publisher' => ['nullable', 'string', 'max:255'],
+            'equipment' => ['nullable', 'string', 'max:255'],
             'access_level' => ['required', 'in:public,members_only'],
             'source_attribution' => ['nullable', 'string', 'max:200'],
             'author_name' => ['nullable', 'string', 'max:150'],
@@ -199,6 +200,7 @@ class OperationsAdminController extends Controller
         ]);
 
         $this->audit->log('resource.created', $resource);
+
         return back()->with('success', 'Resource saved. Current state: '.$resource->review_status);
     }
 
@@ -467,10 +469,14 @@ class OperationsAdminController extends Controller
         }
 
         $slug = Str::slug(($validated['slug'] ?? null) ?: $validated['title']);
-        if ($slug === '' || Page::where('slug', $slug)->where('id', '!=', $page->id)->exists()) {
+        if ($slug === '' || strlen($slug) > 180 || DB::table('page_aliases')->where('slug', $slug)->exists() || Page::where('slug', $slug)->where('id', '!=', $page->id)->exists()) {
             return back()->with('error', "The page slug [{$slug}] is invalid or already in use by another CMS page.");
         }
 
+        if ($slug !== $page->slug) {
+            abort_if($page->is_system_page || ! $request->user()->can('cms.publish'), 403);
+            DB::table('page_aliases')->insert(['slug' => $page->slug, 'page_id' => $page->id]);
+        }
         $page->update([
             'title' => trim($validated['title']),
             'slug' => $slug,
@@ -530,18 +536,17 @@ class OperationsAdminController extends Controller
 
     public function storeMedia(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->can('cms.manage'), 403);
+        abort_unless($request->user()->canAny(['cms.manage','cms.media.manage']), 403);
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:180'],
             'alt_text' => ['required', 'string', 'max:255'],
             'caption' => ['nullable', 'string', 'max:500'],
             'album' => ['nullable', 'string', 'max:100'],
-            'image' => ['required', ...\App\Http\Controllers\Admin\MediaLibraryController::RULES],
+            'image' => ['required', ...MediaLibraryController::RULES],
             'is_illustrative' => ['nullable', 'boolean'],
             'is_published' => ['nullable', 'boolean'],
         ]);
-
 
         $publish = $request->boolean('is_published') && $request->user()->can('cms.publish');
 
@@ -576,6 +581,7 @@ class OperationsAdminController extends Controller
             'answer' => ['required', 'string', 'max:2000'],
         ]);
 
+        $validated['answer'] = $this->sanitizer->sanitize($validated['answer']);
         Faq::create([
             ...$validated,
             'sort_order' => (int) Faq::max('sort_order') + 1,
@@ -596,6 +602,7 @@ class OperationsAdminController extends Controller
         ]);
 
         abort_if($faq->is_published && ! $request->user()->can('cms.publish'), 403);
+        $validated['answer'] = $this->sanitizer->sanitize($validated['answer']);
         $faq->update($validated);
         $this->audit->log('cms.faq_updated', $faq, null, ['category' => $faq->category], $request->user());
 
@@ -726,7 +733,7 @@ class OperationsAdminController extends Controller
         $status = ($validated['status'] === 'published' && ! $request->user()->can('cms.publish')) ? 'pending_approval' : $validated['status'];
         $slug = Str::slug(($validated['slug'] ?? null) ?: $validated['title']);
 
-        if ($slug === '' || strlen($slug) > 180 || Page::where('slug', $slug)->exists()) {
+        if ($slug === '' || strlen($slug) > 180 || DB::table('page_aliases')->where('slug', $slug)->exists() || Page::where('slug', $slug)->exists()) {
             return back()->withInput()->withErrors(['slug' => 'Choose a unique page address.']);
         }
 
@@ -753,20 +760,25 @@ class OperationsAdminController extends Controller
         abort_unless($request->user()->can('cms.manage'), 403);
 
         abort_unless($request->user()->can('cms.publish'), 403);
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:200'],
-            'body' => ['required', 'string', 'max:2000'],
+        $data = $request->validate([
+            'title' => 'required|string|max:200', 'body' => 'required|string|max:2000',
+            'audience' => 'sometimes|in:'.implode(',', Announcement::AUDIENCES),
+            'category' => 'sometimes|in:'.implode(',', Announcement::CATEGORIES),
+            'priority' => 'sometimes|integer|between:0,2',
+            'published_at' => 'nullable|date_format:Y-m-d\TH:i',
+            'expires_at' => 'nullable|date_format:Y-m-d\TH:i',
         ]);
+        foreach (['published_at', 'expires_at'] as $field) {
+            $data[$field] = $request->filled($field) ? Carbon::parse($data[$field], 'Africa/Lagos')->utc() : null;
+        }
+        $data['published_at'] ??= now();
+        if ($data['expires_at'] && $data['expires_at'] <= $data['published_at']) {
+            return back()->withErrors(['expires_at' => 'Select an expiry after publication.']);
+        }
+        $notice = Announcement::create($data + ['created_by' => $request->user()->id, 'is_published' => true]);
+        $this->audit->log('cms.announcement_created', $notice, null, ['audience' => $notice->audience]);
 
-        Announcement::create([
-            'title' => $validated['title'],
-            'body' => $validated['body'],
-            'is_published' => true,
-            'published_at' => now(),
-            'created_by' => $request->user()->id,
-        ]);
-
-        return back()->with('success', 'Member portal announcement published.');
+        return back()->with('success', 'Announcement saved.');
     }
 
     // --- USERS, ROLES & EXECUTIVE APPOINTMENTS ---

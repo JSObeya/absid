@@ -38,7 +38,11 @@
                 <select name="reviewer" required class="text-slate-900" aria-label="Reviewer">
                     @foreach($reviewers as $person)<option value="{{ $person->id }}">{{ $person->name }}</option>@endforeach
                 </select>
-                <button>Assign and submit</button>
+                @if($reviewers->isEmpty())
+                    <p>No eligible reviewer is available. An administrator must assign technical review permission to an active officer.</p>
+                @else
+                    <button>Assign and submit</button>
+                @endif
             </form>
         @endif
         <div class="flex flex-wrap gap-4">

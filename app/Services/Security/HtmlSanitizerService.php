@@ -63,6 +63,7 @@ class HtmlSanitizerService
                     if ($text) {
                         $node->replaceChild($text, $child);
                     }
+
                     continue;
                 }
 
@@ -72,6 +73,7 @@ class HtmlSanitizerService
                     $name = strtolower($attr->nodeName);
                     if (! in_array($name, $allowedForTag, true)) {
                         $attrsToRemove[] = $attr->nodeName;
+
                         continue;
                     }
                     if ($name === 'href') {

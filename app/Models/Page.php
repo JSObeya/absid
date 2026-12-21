@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Page extends Model
 {
     protected $fillable = [
+        'indexable', 'social_image_id',
         'title', 'slug', 'excerpt', 'body', 'meta_title', 'meta_description',
         'status', 'published_at', 'scheduled_at', 'is_system_page', 'created_by', 'approved_by',
     ];

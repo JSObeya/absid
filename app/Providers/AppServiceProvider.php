@@ -11,6 +11,7 @@ use App\Policies\ApplicationPolicy;
 use App\Policies\AuditLogPolicy;
 use App\Policies\PaymentPolicy;
 use App\Policies\WelfareCasePolicy;
+use App\Services\ContentRevisionService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -30,10 +31,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::preventLazyLoading(! app()->isProduction());
 
-        foreach (\App\Services\ContentRevisionService::TYPES as $type) {
+        foreach (ContentRevisionService::TYPES as $type) {
             $type::saved(function (Model $item) {
                 if ($item->wasRecentlyCreated || $item->wasChanged()) {
-                    app(\App\Services\ContentRevisionService::class)->record($item);
+                    app(ContentRevisionService::class)->record($item);
                 }
             });
         }
