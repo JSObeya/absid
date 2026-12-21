@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Page extends Model
 {
     protected $fillable = [
-        'indexable', 'social_image_id',
+        'reviewer_id', 'expires_at', 'template', 'indexable', 'social_image_id',
         'title', 'slug', 'excerpt', 'body', 'meta_title', 'meta_description',
         'status', 'published_at', 'scheduled_at', 'is_system_page', 'created_by', 'approved_by',
     ];
@@ -16,7 +16,7 @@ class Page extends Model
     protected function casts(): array
     {
         return [
-            'published_at' => 'datetime',
+            'expires_at' => 'datetime', 'published_at' => 'datetime',
             'scheduled_at' => 'datetime',
             'is_system_page' => 'boolean',
         ];
@@ -24,8 +24,13 @@ class Page extends Model
 
     public function isPublished(): bool
     {
-        return $this->status === 'published'
+        return (! $this->expires_at || $this->expires_at->isFuture()) && $this->status === 'published'
             && ($this->published_at === null || $this->published_at->isPast());
+    }
+
+    public function scopeUnexpired($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 
     public function creator(): BelongsTo

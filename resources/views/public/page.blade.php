@@ -9,7 +9,7 @@
             CMS Page Preview Mode — Current Status: {{ strtoupper($page->status) }}. Unapproved drafts are not visible to the public.
         </div>
     @endif
-    <article class="bg-white rounded-2xl border border-slate-200 p-8 sm:p-10">
+    <article class="{{ $page->template==='reading'?'max-w-2xl mx-auto':'' }} bg-white rounded-2xl border border-slate-200 p-8 sm:p-10">
         <h1 class="text-3xl font-extrabold text-[#0F172A]">{{ $page->title }}</h1>
         @if($page->excerpt)
             <p class="text-slate-600 mt-2 text-base">{{ $page->excerpt }}</p>

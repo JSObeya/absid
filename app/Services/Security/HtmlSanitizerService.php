@@ -11,10 +11,11 @@ class HtmlSanitizerService
     private const ALLOWED_TAGS = [
         'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li',
         'h2', 'h3', 'h4', 'blockquote', 'a', 'code', 'pre', 'hr',
-        'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div',
+        'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div',
     ];
 
     private const ALLOWED_ATTRS = [
+        'img' => ['src','alt'],
         'a' => ['href', 'title', 'target', 'rel'],
     ];
 
@@ -67,6 +68,11 @@ class HtmlSanitizerService
                     continue;
                 }
 
+                if ($tag === 'img' && (! preg_match('~^/media/files/[1-9][0-9]{0,17}$~D',$child->getAttribute('src'))
+                    || trim($child->getAttribute('alt')) === '')) {
+                    $node->removeChild($child);
+                    continue;
+                }
                 $allowedForTag = self::ALLOWED_ATTRS[$tag] ?? [];
                 $attrsToRemove = [];
                 foreach ($child->attributes as $attr) {

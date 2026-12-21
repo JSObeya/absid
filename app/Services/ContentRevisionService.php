@@ -45,7 +45,7 @@ class ContentRevisionService
             $model::where('status', 'scheduled')->whereNotNull('approved_by')
                 ->where('published_at', '<=', now())->eachById(function ($item) use ($model) {
                     DB::transaction(function () use ($model, $item) {
-                        $model::lockForUpdate()->whereKey($item->id)->where('status', 'scheduled')
+                        $model::unexpired()->lockForUpdate()->whereKey($item->id)->where('status', 'scheduled')
                             ->whereNotNull('approved_by')->where('published_at', '<=', now())
                             ->first()?->update(['status' => 'published']);
                     });

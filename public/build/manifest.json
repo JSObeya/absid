@@ -9,7 +9,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CPmLPFEr.js",
+    "file": "assets/app-BqXM7UeW.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -18,7 +18,7 @@
     ]
   },
   "resources/js/editor.js": {
-    "file": "assets/editor-CR5OXxCz.js",
+    "file": "assets/editor-BX8u4IV-.js",
     "name": "editor",
     "src": "resources/js/editor.js",
     "isDynamicEntry": true,

@@ -23,6 +23,29 @@ class CmsWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_assignment_approval_expiry_and_bulk_controls(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        [$editor,$reviewer] = User::factory()->count(2)->create(['email_verified_at'=>now()])
+            ->each(fn ($user) => $user->assignRole('public_relations_officer'));
+        $this->actingAs($editor);
+        $page = Page::create(['title'=>'Expiry example','slug'=>'expiry-example','body'=>'Private example','status'=>'draft','created_by'=>$editor->id]);
+        $change = fn ($action) => route('admin.cms.change',['pages',$page,$action]);
+        $this->get(route('admin.cms.history',['pages',$page]))->assertOk()->assertSee($reviewer->name);
+        $this->post($change('settings'),['template'=>'reading','expires_at'=>now('Africa/Lagos')->addHour()->format('Y-m-d\TH:i'),'reviewer_id'=>$reviewer->id])->assertSessionHasNoErrors();
+        $this->post($change('submit'))->assertRedirect();
+        $this->post($change('approve'))->assertForbidden();
+        $this->post(route('admin.cms.pages.publish',$page))->assertStatus(409);
+        $this->actingAs($reviewer)->get(route('admin.cms.index',['mine'=>1]))->assertOk()->assertSee('Expiry example');
+        $this->post($change('approve'))->assertRedirect();
+        $this->post(route('admin.cms.pages.publish',$page))->assertRedirect();
+        $this->get(route('page.show',$page->slug))->assertOk()->assertSee('max-w-2xl');
+        $this->travel(65)->minutes();
+        $this->get(route('page.show',$page->slug))->assertNotFound();
+        $this->post(route('admin.cms.bulk','pages'),['action'=>'archive','ids'=>[$page->id]])->assertRedirect();
+        $this->assertSame('archived',$page->fresh()->status);
+    }
+
     public function test_controlled_layout_and_menu_validation(): void
     {
         $this->seed(ProductionSeeder::class);

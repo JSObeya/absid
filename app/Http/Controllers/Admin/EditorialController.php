@@ -28,6 +28,23 @@ class EditorialController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
+    public function bulk(Request $request, string $kind)
+    {
+        abort_unless($request->user()->can('cms.publish') && $request->user()->can('cms.manage'), 403);
+        abort_unless(in_array($kind, ['pages','posts']), 404);
+        $data = $request->validate(['ids'=>'required|array|max:50','ids.*'=>'integer|distinct','action'=>'required|in:archive,unpublish']);
+        DB::transaction(function () use ($data, $kind) {
+            $items = ContentRevisionService::TYPES[$kind]::whereKey($data['ids'])->orderBy('id')->lockForUpdate()->get();
+            abort_unless($items->count() === count($data['ids']), 409);
+            foreach ($items as $item) {
+                abort_if($item->is_system_page || ($data['action']==='unpublish' && $item->status!=='published'), 409);
+                $item->update(['status'=>$data['action']==='archive'?'archived':'draft','approved_by'=>null,'published_at'=>null]);
+            }
+        });
+
+        return back()->with('success','Selected items updated.');
+    }
+
     public function change(Request $request, string $kind, int $id, string $operation)
     {
         $actor = $request->user();
@@ -46,7 +63,7 @@ class EditorialController extends Controller
                 abort_unless($row, 404);
                 $snapshot = json_decode($row->after, true, flags: JSON_THROW_ON_ERROR);
                 if ($kind === 'faqs') {
-                    $item->fill($snapshot)->update(['is_published' => false]);
+                    $item->fill($snapshot)->update(['archived_at'=>null, 'is_published' => false]);
                 } else {
                     unset($snapshot['slug'], $snapshot['is_system_page'], $snapshot['created_by'], $snapshot['author_id']);
                     $snapshot['body'] = app(HtmlSanitizerService::class)->sanitize($snapshot['body']);
@@ -55,7 +72,41 @@ class EditorialController extends Controller
 
                 return;
             }
-            abort_if($kind === 'faqs', 404);
+            if ($kind === 'faqs') {
+                abort_unless($actor->can('cms.publish') && in_array($operation,['archive','reopen']),403);
+                $item->update(['is_published'=>false,'archived_at'=>$operation==='archive'?now():null]);
+                return;
+            }
+            if ($operation === 'settings') {
+                abort_unless($actor->can('cms.publish'),403);
+                abort_unless(in_array($item->status,['draft','changes_requested','pending_approval','pending_review']),409);
+                $input = $request->validate([
+                    'reviewer_id'=>'nullable|integer|exists:users,id',
+                    'expires_at'=>'nullable|date_format:Y-m-d\TH:i',
+                    'tags'=>'nullable|string|max:500',
+                    'template'=>'nullable|in:standard,reading',
+                ]);
+                if ($request->filled('reviewer_id')) {
+                    $reviewer = \App\Models\User::findOrFail($input['reviewer_id']);
+                    abort_unless($reviewer->can('cms.publish') && $reviewer->can('cms.manage'),422);
+                }
+                if ($request->filled('expires_at')) {
+                    $input['expires_at'] = Carbon::parse($input['expires_at'],'Africa/Lagos')->utc();
+                    abort_unless($input['expires_at']->isFuture(),422);
+                }
+                if ($kind==='posts') {
+                    unset($input['template']);
+                    $input['is_featured']=$request->boolean('is_featured');
+                } else {
+                    unset($input['tags']);
+                    $input['template']=$input['template'] ?? 'standard';
+                }
+                $item->update($input);
+                return;
+            }
+            if (in_array($operation,['approve','correct']) && $item->reviewer_id) {
+                abort_unless($actor->id == $item->reviewer_id,403);
+            }
             if ($operation === 'seo') {
                 abort_unless($actor->can('cms.publish'), 403);
                 $input = $request->validate([
@@ -108,7 +159,7 @@ class EditorialController extends Controller
             if ($operation === 'schedule') {
                 $request->validate(['date' => 'required|date_format:Y-m-d\TH:i']);
                 $date = Carbon::parse($request->input('date'), 'Africa/Lagos')->utc();
-                abort_unless($date->isFuture(), 422, 'Choose a future time.');
+                abort_unless((! $item->expires_at || $date->lt($item->expires_at)) && $date->isFuture(), 422, 'Choose a future time.');
             }
             $item->update([
                 'status' => $to, 'published_at' => $date,

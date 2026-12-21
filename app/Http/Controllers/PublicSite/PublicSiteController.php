@@ -55,7 +55,7 @@ class PublicSiteController extends Controller
             'categories' => MembershipCategory::with('activeFeeSchedule')->where('is_active', true)->orderBy('sort_order')->get(),
             'verifiedStats' => $this->analytics->getPublicVerifiedStats(),
             'upcomingEvents' => TrainingProgramme::where('status', 'published')->where('starts_at', '>=', now())->orderBy('starts_at')->limit(3)->get(),
-            'latestPosts' => Post::published()->latest('published_at')->limit(3)->get(),
+            'latestPosts' => Post::published()->orderByDesc('is_featured')->latest('published_at')->limit(3)->get(),
             'featuredResources' => TechnicalResource::with('category')->where('access_level', 'public')->released()->latest('published_at')->limit(3)->get(),
             'featuredListings' => DirectoryListing::with(['member.category', 'member.specializations'])
                 ->where('consent_given', true)
@@ -64,7 +64,7 @@ class PublicSiteController extends Controller
                 ->whereHas('member', fn ($q) => $q->where('status', MembershipStatus::Active->value))
                 ->limit(3)->get(),
             'partners' => Partner::publiclyApproved()->orderBy('name')->limit(6)->get(),
-            'faqs' => Faq::where('is_published', true)->orderBy('sort_order')->limit(5)->get(),
+            'faqs' => Faq::whereNull('archived_at')->where('is_published', true)->orderBy('sort_order')->limit(5)->get(),
         ]);
     }
 
@@ -78,7 +78,7 @@ class PublicSiteController extends Controller
                 ->where('is_active', true)
                 ->orderBy('appointed_at')
                 ->get(),
-            'governancePages' => Page::whereIn('slug', ['code-of-conduct', 'privacy-policy', 'terms-of-use'])
+            'governancePages' => Page::unexpired()->whereIn('slug', ['code-of-conduct', 'privacy-policy', 'terms-of-use'])
                 ->where('status', 'published')->get(),
         ]);
     }
@@ -102,7 +102,7 @@ class PublicSiteController extends Controller
 
         return view('public.membership', [
             'categories' => MembershipCategory::with('activeFeeSchedule')->where('is_active', true)->orderBy('sort_order')->get(),
-            'faqs' => Faq::where('is_published', true)->where('category', 'membership')->orderBy('sort_order')->get(),
+            'faqs' => Faq::whereNull('archived_at')->where('is_published', true)->where('category', 'membership')->orderBy('sort_order')->get(),
             'trackRef' => $trackRef,
             'trackedApplication' => $trackedApplication,
             'trackThrottled' => $trackThrottled,
@@ -434,7 +434,7 @@ class PublicSiteController extends Controller
 
             return redirect()->route('page.show', $target->slug, 301);
         }
-        $page = Page::where('slug', $slug)
+        $page = Page::unexpired()->where('slug', $slug)
             ->where('status', 'published')
             ->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))
             ->firstOrFail();
@@ -451,7 +451,7 @@ class PublicSiteController extends Controller
             route('partners.index'), route('welfare.public'), route('contact.show'),
         ];
 
-        $pages = Page::where('status', 'published')->where('indexable', true)->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))->pluck('slug')->map(fn ($s) => route('page.show', $s))->all();
+        $pages = Page::unexpired()->where('status', 'published')->where('indexable', true)->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))->pluck('slug')->map(fn ($s) => route('page.show', $s))->all();
         $posts = Post::published()->where('indexable', true)->pluck('slug')->map(fn ($s) => route('news.show', $s))->all();
 
         $resources = TechnicalResource::released()->where('access_level', 'public')->pluck('slug')->map(fn ($slug) => route('resources.show', $slug))->all();

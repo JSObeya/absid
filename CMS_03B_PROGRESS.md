@@ -21,3 +21,6 @@ Checkpoint fbe0861 introduced scoped grants, SEO, reports, notices and the edito
 
 Further review settings work affects ResourceReviewController, OperationsAdminController, admin resource list, web routes and CmsWorkflowTest. Reuses system_settings without mandatory intervals. Review assignment and overdue filters are available. The checklist is configurable by dual-authorized staff. The 03B remaining requirements document takes precedence over earlier stage notes.
 Final local regression after policy changes passed 44 tests with 627 assertions. Vite succeeded with the shared bundle warning. Browser retest of the final additions is pending.
+
+## Editorial acceptance pass
+Added assigned review, pending queue, bulk withdrawal, expiry, two templates, article tags, related and featured display, FAQ archive, library images and Quill table controls. CmsWorkflowTest passed 9 tests and 134 assertions before the editor changes. Vite built with a main chunk warning. Browser interaction, taxonomy management and full regression remain open.

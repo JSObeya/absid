@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Post extends Model
 {
     protected $fillable = [
-        'indexable', 'social_image_id',
+        'reviewer_id', 'expires_at', 'tags', 'indexable', 'social_image_id',
         'title', 'slug', 'category', 'excerpt', 'body', 'featured_image',
         'featured_image_alt', 'is_featured', 'status', 'published_at',
         'meta_title', 'meta_description', 'author_id', 'approved_by',
@@ -18,8 +18,13 @@ class Post extends Model
     {
         return [
             'is_featured' => 'boolean',
-            'published_at' => 'datetime',
+            'expires_at' => 'datetime', 'published_at' => 'datetime',
         ];
+    }
+
+    public function scopeUnexpired($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 
     public function author(): BelongsTo
@@ -29,7 +34,7 @@ class Post extends Model
 
     public function scopePublished($query)
     {
-        return $query->where('status', 'published')
+        return $query->unexpired()->where('status', 'published')
             ->where(function ($q) {
                 $q->whereNull('published_at')->orWhere('published_at', '<=', now());
             });

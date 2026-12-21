@@ -346,6 +346,7 @@ class OperationsAdminController extends Controller
         $status = trim((string) $request->query('status', ''));
 
         $posts = Post::query()
+            ->when($request->boolean('mine'), fn ($q) => $q->where('reviewer_id', $request->user()->id)->whereIn('status',['pending_approval','pending_review']))
             ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")->orWhere('category', 'like', "%{$search}%")))
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->latest()
@@ -353,6 +354,7 @@ class OperationsAdminController extends Controller
             ->withQueryString();
 
         $pages = Page::query()
+            ->when($request->boolean('mine'), fn ($q) => $q->where('reviewer_id', $request->user()->id)->whereIn('status',['pending_approval','pending_review']))
             ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")))
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->latest()
@@ -398,6 +400,8 @@ class OperationsAdminController extends Controller
             $status = 'pending_review';
         }
 
+        abort_if($post->reviewer_id && $status === 'published', 409, 'Submit edits for assigned review.');
+        abort_if(in_array($post->status, ['published','approved','scheduled','archived']) && ! $request->user()->can('cms.publish'), 403);
         $post->update([
             'title' => trim($validated['title']),
             'category' => $validated['category'],
@@ -405,7 +409,7 @@ class OperationsAdminController extends Controller
             'body' => $this->sanitizer->sanitize($validated['body']),
             'status' => $status,
             'published_at' => $status === 'published' ? ($post->published_at ?? now()) : $post->published_at,
-            'approved_by' => $status === 'published' ? $request->user()->id : $post->approved_by,
+            'approved_by' => $status === 'published' ? $request->user()->id : null,
         ]);
 
         $this->audit->log('cms.post_updated', $post, null, ['status' => $status], $request->user());
@@ -425,6 +429,8 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('cms.publish'), 403);
 
+        abort_if($post->reviewer_id && ($post->status !== 'approved' || $post->approved_by != $post->reviewer_id), 409);
+        abort_if(in_array($post->status, ['scheduled','archived','changes_requested']) || $post->expires_at?->isPast(), 409);
         $post->update([
             'status' => 'published',
             'published_at' => $post->published_at ?? now(),
@@ -482,6 +488,8 @@ class OperationsAdminController extends Controller
             abort_if($page->is_system_page || ! $request->user()->can('cms.publish'), 403);
             DB::table('page_aliases')->insert(['slug' => $page->slug, 'page_id' => $page->id]);
         }
+        abort_if($page->reviewer_id && $status === 'published', 409, 'Submit edits for assigned review.');
+        abort_if(in_array($page->status, ['published','approved','scheduled','archived']) && ! $request->user()->can('cms.publish'), 403);
         $page->update([
             'title' => trim($validated['title']),
             'slug' => $slug,
@@ -489,7 +497,7 @@ class OperationsAdminController extends Controller
             'body' => $this->sanitizer->sanitize($validated['body']),
             'status' => $status,
             'published_at' => $status === 'published' ? ($page->published_at ?? now()) : $page->published_at,
-            'approved_by' => $status === 'published' ? $request->user()->id : $page->approved_by,
+            'approved_by' => $status === 'published' ? $request->user()->id : null,
         ]);
 
         $this->audit->log('cms.page_updated', $page, null, ['slug' => $page->slug, 'status' => $status], $request->user());
@@ -508,6 +516,8 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('cms.publish'), 403);
 
+        abort_if($page->reviewer_id && ($page->status !== 'approved' || $page->approved_by != $page->reviewer_id), 409);
+        abort_if(in_array($page->status, ['scheduled','archived','changes_requested']) || $page->expires_at?->isPast(), 409);
         $page->update([
             'status' => 'published',
             'published_at' => $page->published_at ?? now(),
@@ -617,6 +627,7 @@ class OperationsAdminController extends Controller
     public function toggleFaq(Request $request, Faq $faq): RedirectResponse
     {
         abort_unless($request->user()->can('cms.publish'), 403);
+        abort_if($faq->archived_at, 409);
         $faq->update(['is_published' => ! $faq->is_published]);
 
         return back()->with('success', 'FAQ visibility updated.');

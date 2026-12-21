@@ -3,6 +3,12 @@
 @section('page_title', 'Content Management, News & Public Enquiries')
 
 @section('content')
+<a class="underline" href="{{ route('admin.cms.index',['mine'=>1]) }}">My pending reviews</a> · <a class="underline" href="{{ route('admin.cms.index') }}">All content</a>
+<template id="available-images">
+@foreach(\App\Models\MediaItem::where('is_published',true)->whereNull('archived_at')->where('mime','like','image/%')->get() as $image)
+<option value="{{ route('media.file',$image,false) }}">{{ $image->title }}</option>
+@endforeach
+</template>
 <div class="space-y-6">
     {{-- Global CMS Search & Status Filter --}}
     <form method="GET" action="{{ route('admin.cms.index') }}" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-wrap items-center gap-3 text-sm">
@@ -51,7 +57,17 @@
             </details>
 
             <div class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                @forelse($posts as $p)
+                @can('cms.publish')
+<form id="bulk-posts" method="post" action="{{ route('admin.cms.bulk','posts') }}" class="flex flex-wrap gap-3 p-2">
+@csrf
+<select name="action" aria-label="Bulk action for posts" class="text-slate-900"><option value="unpublish">Unpublish</option><option value="archive">Archive</option></select>
+<button class="underline">Apply to selected posts</button>
+</form>
+@endcan
+@forelse($posts as $p)
+@can('cms.publish')
+<label><input type="checkbox" form="bulk-posts" name="ids[]" value="{{ $p->id }}"> Select {{ $p->title }}</label>
+@endcan
                     <div class="py-3 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="min-w-0">
@@ -134,7 +150,17 @@
             </details>
 
             <div class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                @forelse($pages as $pg)
+                @can('cms.publish')
+<form id="bulk-pages" method="post" action="{{ route('admin.cms.bulk','pages') }}" class="flex flex-wrap gap-3 p-2">
+@csrf
+<select name="action" aria-label="Bulk action for pages" class="text-slate-900"><option value="unpublish">Unpublish</option><option value="archive">Archive</option></select>
+<button class="underline">Apply to selected pages</button>
+</form>
+@endcan
+@forelse($pages as $pg)
+@can('cms.publish')
+<label><input type="checkbox" form="bulk-pages" name="ids[]" value="{{ $pg->id }}"> Select {{ $pg->title }}</label>
+@endcan
                     <div class="py-3 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="min-w-0">

@@ -257,6 +257,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/welfare/{case}/review', [OperationsAdminController::class, 'reviewWelfare'])->name('welfare.review');
         Route::post('/welfare/{case}/disburse', [OperationsAdminController::class, 'disburseWelfare'])->name('welfare.disburse');
 
+        Route::post('/cms/bulk/{kind}', [EditorialController::class,'bulk'])->name('cms.bulk');
         Route::get('/cms/history/{kind}/{id}', [EditorialController::class, 'history'])->whereNumber('id')->name('cms.history');
         Route::post('/cms/history/{kind}/{id}/{operation}', [EditorialController::class, 'change'])->whereNumber('id')->name('cms.change');
         Route::middleware('permission:cms.manage|cms.layout.manage')->controller(SiteLayoutController::class)->group(function () {

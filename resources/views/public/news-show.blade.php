@@ -17,6 +17,10 @@
         <div class="mt-6 prose-absid">
             {!! app(\App\Services\Security\HtmlSanitizerService::class)->sanitize($post->body) !!}
         </div>
+        <p>{{ $post->tags }}</p>
     </article>
+    @foreach(\App\Models\Post::published()->where('category',$post->category)->whereKeyNot($post->id)->latest('published_at')->limit(3)->get() as $related)
+        <a class="block py-2 underline" href="{{ route('news.show',$related->slug) }}">Related · {{ $related->title }}</a>
+    @endforeach
 </div>
 @endsection
