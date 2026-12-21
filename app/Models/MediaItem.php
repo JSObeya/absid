@@ -9,7 +9,7 @@ class MediaItem extends Model
 {
     protected $fillable = [
         'title', 'caption', 'alt_text', 'file_path', 'album',
-        'is_illustrative', 'is_published', 'uploaded_by',
+        'is_illustrative', 'is_published', 'uploaded_by', 'source', 'position', 'archived_at', 'mime', 'bytes',
     ];
 
     protected function casts(): array

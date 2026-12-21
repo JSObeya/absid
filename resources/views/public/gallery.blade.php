@@ -12,7 +12,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse($items as $item)
             <figure class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-                <img src="{{ asset('storage/'.$item->file_path) }}" alt="{{ $item->alt_text }}" loading="lazy" class="w-full h-52 object-cover">
+                <img src="{{ route('media.file', $item) }}" alt="{{ $item->alt_text }}" loading="lazy" class="w-full h-52 object-cover">
                 <figcaption class="p-4">
                     <p class="font-bold text-sm text-[#0F172A]">{{ $item->title }}</p>
                     @if($item->caption)<p class="text-xs text-slate-600 mt-1">{{ $item->caption }}</p>@endif

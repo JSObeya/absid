@@ -546,7 +546,7 @@ class OperationsAdminController extends Controller
             'alt_text' => ['required', 'string', 'max:255'],
             'caption' => ['nullable', 'string', 'max:500'],
             'album' => ['nullable', 'string', 'max:100'],
-            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'image' => ['required', ...\App\Http\Controllers\Admin\MediaLibraryController::RULES],
             'is_illustrative' => ['nullable', 'boolean'],
             'is_published' => ['nullable', 'boolean'],
         ]);
@@ -554,8 +554,12 @@ class OperationsAdminController extends Controller
 
         $publish = $request->boolean('is_published') && $request->user()->can('cms.publish');
 
-        $path = $request->file('image')->store('gallery', $publish ? 'public' : 'private');
+        $file = $request->file('image');
+        $path = $file->store('gallery', 'private');
+        abort_unless($path, 500);
         $item = MediaItem::create([
+            'mime' => $file->getMimeType(),
+            'bytes' => $file->getSize(),
             'title' => $validated['title'],
             'alt_text' => $validated['alt_text'],
             'caption' => $validated['caption'] ?? null,

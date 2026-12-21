@@ -33,6 +33,7 @@ Route::get('/training', [PublicSiteController::class, 'trainingIndex'])->name('t
 Route::get('/training/{slug}', [PublicSiteController::class, 'trainingShow'])->name('training.show');
 Route::post('/training/{programme}/register', [PublicSiteController::class, 'trainingRegister'])->name('training.register');
 
+Route::get('/media/files/{media}', [\App\Http\Controllers\Admin\MediaLibraryController::class, 'file'])->middleware(['active.user','2fa'])->name('media.file');
 Route::get('/resources', [PublicSiteController::class, 'resourcesIndex'])->middleware(["active.user", "2fa"])->name('resources.index');
 Route::get('/resources/{slug}', [PublicSiteController::class, 'resourceShow'])->middleware(["active.user", "2fa"])->name('resources.show');
 Route::get('/resources/{slug}/download', [PublicSiteController::class, 'resourceDownload'])->middleware(["active.user", "2fa"])->name('resources.download');
@@ -263,6 +264,10 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/cms/pages/{page}/unpublish', [OperationsAdminController::class, 'unpublishPage'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.pages.unpublish');
         Route::post('/cms/pages/{page}/archive', [OperationsAdminController::class, 'archivePage'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.pages.archive');
 
+        Route::middleware('permission:cms.manage')->controller(\App\Http\Controllers\Admin\MediaLibraryController::class)->group(function () {
+            Route::get('/cms/media', 'index')->name('cms.media.index');
+            Route::post('/cms/media/{media}', 'change')->name('cms.media.change');
+        });
         Route::post('/cms/media', [OperationsAdminController::class, 'storeMedia'])->name('cms.media.store');
         Route::post('/cms/faqs', [OperationsAdminController::class, 'storeFaq'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.faqs.store');
         Route::post('/cms/faqs/{faq}/update', [OperationsAdminController::class, 'updateFaq'])->middleware(\App\Http\Middleware\EditorialTransaction::class)->name('cms.faqs.update');

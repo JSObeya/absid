@@ -30,6 +30,32 @@ class CmsWorkflowTest extends TestCase
         $this->get(route('home'))->assertOk()->assertSee('Custom nav')->assertSee('Preview title');
     }
 
+    public function test_private_media_and_publication_controls(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        \Illuminate\Support\Facades\Storage::fake('private');
+        $user = User::factory()->create(['email_verified_at'=>now()])->assignRole('public_relations_officer');
+        $this->actingAs($user);
+        $data = ['title'=>'Fixture','alt_text'=>'Equipment'];
+        $fake = \Illuminate\Http\UploadedFile::fake();
+        $this->post(route('admin.cms.media.store'), ['image'=>$fake->create('bad.exe')]+$data)->assertSessionHasErrors('image');
+        $this->post(route('admin.cms.media.store'), ['image'=>$fake->image('image.png')]+$data)->assertSessionHasNoErrors();
+        $item = \App\Models\MediaItem::whereTitle('Fixture')->firstOrFail();
+        $file = route('media.file',$item);
+        $change = route('admin.cms.media.change',$item);
+        $this->get(route('admin.cms.media.index'))->assertOk();
+        $this->get($file)->assertOk();
+        auth()->logout();
+        $this->get($file)->assertNotFound();
+        $this->actingAs($user)->post($change,['operation'=>'publish'])->assertRedirect();
+        auth()->logout();
+        $this->get($file)->assertOk();
+        $this->actingAs($user)->post($change,['operation'=>'replace','image'=>$fake->image('next.jpg')])->assertStatus(409);
+        $this->post($change,['operation'=>'archive'])->assertRedirect();
+        $this->post($change,['operation'=>'replace','image'=>$fake->image('next.jpg')])->assertRedirect();
+        $this->assertNotSame($item->file_path,$item->fresh()->file_path);
+    }
+
     public function test_overview_permissions_and_page_integrity(): void
     {
         $this->seed(ProductionSeeder::class);
