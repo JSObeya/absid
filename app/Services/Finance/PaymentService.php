@@ -25,6 +25,12 @@ use Illuminate\Support\Str;
 
 class PaymentService
 {
+    public static function sandboxEnabled(): bool
+    {
+        return app()->environment('local', 'testing', 'staging')
+            && config('absid.payments.sandbox_mode') === true;
+    }
+
     public function __construct(
         private readonly AuditLogService $audit,
         private readonly ApplicationWorkflowService $workflowService,
@@ -54,7 +60,7 @@ class PaymentService
             throw new WorkflowException("{$provider->label()} online payments are currently disabled.");
         }
 
-        $sandboxMode = (bool) config('absid.payments.sandbox_mode', true);
+        $sandboxMode = self::sandboxEnabled();
 
         // Idempotent guard against rapid duplicate initiation requests for the same invoice & provider
         $recentInitiated = Payment::where('invoice_id', $invoice->id)
@@ -169,6 +175,10 @@ class PaymentService
                 throw new WorkflowException("Payment reference [{$reference}] was not found.");
             }
 
+            if ($payment->provider !== $provider || $provider === PaymentProvider::BankTransfer) {
+                throw new WorkflowException('Payment provider mismatch.');
+            }
+
             // Idempotency: already verified payments return safely without creating duplicates
             if ($payment->status === PaymentStatus::Verified) {
                 return $payment->fresh(['invoice', 'receipt']);
@@ -230,7 +240,7 @@ class PaymentService
     {
         $secret = (string) (config('absid.payments.paystack.webhook_secret') ?: config('absid.payments.paystack.secret_key'));
         $computed = hash_hmac('sha512', $rawPayload, $secret);
-        $valid = $signature !== null && $secret !== '' && hash_equals($computed, $signature);
+        $valid = $signature !== null && $secret !== '' && ! str_contains(strtolower($secret), 'placeholder') && hash_equals($computed, $signature);
 
         $decoded = json_decode($rawPayload, true) ?? [];
         $eventType = (string) ($decoded['event'] ?? 'unknown');
@@ -268,9 +278,9 @@ class PaymentService
 
         if ($eventType === 'charge.success' && $reference !== '') {
             $this->verifyFromGatewayPayload($reference, [
-                'status' => data_get($decoded, 'data.status', 'success'),
+                'status' => data_get($decoded, 'data.status', ''),
                 'amount_kobo' => (int) data_get($decoded, 'data.amount', 0),
-                'currency' => (string) data_get($decoded, 'data.currency', 'NGN'),
+                'currency' => (string) data_get($decoded, 'data.currency', ''),
                 'provider_reference' => (string) data_get($decoded, 'data.id', $reference),
                 'raw' => $decoded,
             ], PaymentProvider::Paystack);
@@ -287,7 +297,7 @@ class PaymentService
     public function handleFlutterwaveWebhook(string $rawPayload, ?string $verifHash): array
     {
         $expectedHash = (string) config('absid.payments.flutterwave.webhook_hash');
-        $valid = $verifHash !== null && $expectedHash !== '' && hash_equals($expectedHash, $verifHash);
+        $valid = $verifHash !== null && $expectedHash !== '' && ! str_contains(strtolower($expectedHash), 'placeholder') && hash_equals($expectedHash, $verifHash);
         $decoded = json_decode($rawPayload, true) ?? [];
         $reference = (string) data_get($decoded, 'data.tx_ref', '');
         $eventId = (string) (data_get($decoded, 'data.id') ?: hash('sha256', $rawPayload));
@@ -316,7 +326,7 @@ class PaymentService
             $this->verifyFromGatewayPayload($reference, [
                 'status' => 'successful',
                 'amount_kobo' => (int) round($amountNgn * 100),
-                'currency' => (string) data_get($decoded, 'data.currency', 'NGN'),
+                'currency' => (string) data_get($decoded, 'data.currency', ''),
                 'provider_reference' => (string) data_get($decoded, 'data.flw_ref', $reference),
                 'raw' => $decoded,
             ], PaymentProvider::Flutterwave);

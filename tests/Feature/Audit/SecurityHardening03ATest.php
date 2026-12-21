@@ -360,6 +360,16 @@ class SecurityHardening03ATest extends TestCase
         $first = $paymentService->initiateOnlinePayment($invoice, $applicant, PaymentProvider::Paystack);
         $second = $paymentService->initiateOnlinePayment($invoice, $applicant, PaymentProvider::Paystack);
         $this->assertSame($first['payment']->id, $second['payment']->id);
+
+        $this->app['env'] = 'production';
+        $this->assertFalse(PaymentService::sandboxEnabled());
+        $this->get(route('payments.sandbox.checkout', $first['payment']->reference))->assertNotFound();
+        $this->withSession(['_token' => 'test-token'])
+            ->post(route('payments.sandbox.complete', $first['payment']->reference), ['_token' => 'test-token'])
+            ->assertNotFound();
+        $this->app['env'] = 'testing';
+        $this->expectExceptionMessage('Payment provider mismatch');
+        $paymentService->verifyFromGatewayPayload($first['payment']->reference, [], PaymentProvider::Flutterwave);
     }
 
     public function test_technical_resource_pdf_download_authorization_for_public_members_only_and_unapproved(): void
@@ -397,6 +407,10 @@ class SecurityHardening03ATest extends TestCase
         $this->get(route('resources.download', $publicRes->slug))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+
+        $publicRes->update(['published_at' => now()->addDay()]);
+        $this->get(route('resources.show', $publicRes->slug))->assertNotFound();
+        $this->get(route('resources.download', $publicRes->slug))->assertForbidden();
 
         // Members-only PDF blocked for guest & applicant, allowed for active member
         Storage::disk('private')->put('technical-resources/members-guide.pdf', '%PDF-1.4 member content');
@@ -437,6 +451,11 @@ class SecurityHardening03ATest extends TestCase
         $this->get(route('resources.download', $unapprovedRes->slug))->assertForbidden();
         $this->actingAs($activeMember->user)->get(route('resources.download', $unapprovedRes->slug))->assertForbidden();
         $this->actingAs($superAdmin)->get(route('resources.download', $unapprovedRes->slug))->assertOk();
+        $superAdmin->forceFill(['two_factor_secret' => 'test', 'two_factor_confirmed_at' => now()])->save();
+        $this->withSession(['two_factor_verified' => false])
+            ->get(route('resources.download', $unapprovedRes->slug))->assertRedirect(route('two-factor.challenge'));
+        $superAdmin->update(['is_active' => false]);
+        $this->get(route('resources.download', $unapprovedRes->slug))->assertRedirect(route('login'));
     }
 
     public function test_full_cms_management_search_filter_pagination_edit_preview_unpublish_archive_and_faq_reorder(): void

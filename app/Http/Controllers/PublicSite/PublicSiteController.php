@@ -52,7 +52,7 @@ class PublicSiteController extends Controller
             'verifiedStats' => $this->analytics->getPublicVerifiedStats(),
             'upcomingEvents' => TrainingProgramme::where('status', 'published')->where('starts_at', '>=', now())->orderBy('starts_at')->limit(3)->get(),
             'latestPosts' => Post::published()->latest('published_at')->limit(3)->get(),
-            'featuredResources' => TechnicalResource::with('category')->where('access_level', 'public')->where('review_status', 'approved')->whereNotNull('published_at')->latest('published_at')->limit(3)->get(),
+            'featuredResources' => TechnicalResource::with('category')->where('access_level', 'public')->where('review_status', 'approved')->where('published_at', '<=', now())->latest('published_at')->limit(3)->get(),
             'featuredListings' => DirectoryListing::with(['member.category', 'member.specializations'])
                 ->where('consent_given', true)
                 ->where('approval_status', 'approved')
@@ -273,7 +273,7 @@ class PublicSiteController extends Controller
 
         $resources = TechnicalResource::with('category')
             ->where('review_status', 'approved')
-            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now())
             ->when(! $isMember, fn ($q) => $q->where('access_level', 'public'))
             ->when($request->query('category'), fn ($q, $slug) => $q->whereHas('category', fn ($cq) => $cq->where('slug', $slug)))
             ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$s}%")->orWhere('summary', 'like', "%{$s}%")))
@@ -293,7 +293,7 @@ class PublicSiteController extends Controller
         $resource = TechnicalResource::with('category')
             ->where('slug', $slug)
             ->where('review_status', 'approved')
-            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now())
             ->firstOrFail();
 
         if ($resource->access_level === 'members_only' && ! ($request->user()?->isActiveMember() || $request->user()?->can('resources.manage'))) {
@@ -310,7 +310,7 @@ class PublicSiteController extends Controller
         $canManage = $user?->can('resources.manage') || $user?->can('resources.approve_safety');
 
         // Enforce technical approval before public/member download
-        $isApprovedAndPublished = $resource->review_status === 'approved' && $resource->published_at !== null;
+        $isApprovedAndPublished = $resource->isPublished();
         if (! $isApprovedAndPublished && ! $canManage) {
             abort(403, 'This technical resource has not been approved for download.');
         }
@@ -324,15 +324,10 @@ class PublicSiteController extends Controller
             abort(404, 'No downloadable document is attached to this technical resource.');
         }
 
-        $disk = null;
-        if (Storage::disk('private')->exists($resource->file_path)) {
-            $disk = 'private';
-        } elseif (Storage::disk('public')->exists($resource->file_path)) {
-            $disk = 'public';
-        }
-
-        if ($disk === null) {
-            abort(404, 'The requested technical resource file could not be located.');
+        // Only serve files from the dedicated private upload directory.
+        if (! preg_match('~\Atechnical-resources/[a-zA-Z0-9_-]+\.pdf\z~i', $resource->file_path)
+            || ! Storage::disk('private')->exists($resource->file_path)) {
+            abort(404);
         }
 
         $safeName = (Str::slug($resource->title) ?: 'absid-technical-resource').'.pdf';
@@ -344,7 +339,7 @@ class PublicSiteController extends Controller
             $headers['Cache-Control'] = 'private, no-store, max-age=0';
         }
 
-        return Storage::disk($disk)->download($resource->file_path, $safeName, $headers);
+        return Storage::disk('private')->download($resource->file_path, $safeName, $headers);
     }
 
     public function newsIndex(Request $request): View

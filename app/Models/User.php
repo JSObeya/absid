@@ -105,7 +105,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isActiveMember(): bool
     {
-        return $this->member !== null && $this->member->status === MembershipStatus::Active;
+        return $this->is_active && $this->member !== null && $this->member->status === MembershipStatus::Active;
     }
 
     public function isPrivilegedUser(): bool

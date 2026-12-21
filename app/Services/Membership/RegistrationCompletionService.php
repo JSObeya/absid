@@ -18,7 +18,6 @@ use App\Models\User;
 use App\Notifications\PortalEventNotification;
 use App\Services\Document\CertificateService;
 use App\Services\Security\AuditLogService;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Models\Role;
@@ -176,6 +175,10 @@ class RegistrationCompletionService
 
     public function generateUniqueRegistrationNumber(string $categoryCode, ?int $year = null): string
     {
+        if (DB::transactionLevel() === 0) {
+            return DB::transaction(fn () => $this->generateUniqueRegistrationNumber($categoryCode, $year), 3);
+        }
+
         $year ??= (int) now()->format('Y');
         $code = strtoupper(trim($categoryCode));
 
@@ -279,36 +282,15 @@ class RegistrationCompletionService
 
     private function acquireLockedSequenceRow(string $code, int $year): RegistrationSequence
     {
-        $sequence = RegistrationSequence::lockForUpdate()
+        // Let the unique index serialize first use without locking an empty key range.
+        RegistrationSequence::upsert([
+            ['category_code' => $code, 'year' => $year, 'last_number' => 0],
+        ], ['category_code', 'year'], ['category_code']);
+
+        return RegistrationSequence::lockForUpdate()
             ->where('category_code', $code)
             ->where('year', $year)
-            ->first();
-
-        if ($sequence) {
-            return $sequence;
-        }
-
-        try {
-            $created = RegistrationSequence::create([
-                'category_code' => $code,
-                'year' => $year,
-                'last_number' => 0,
-            ]);
-
-            return RegistrationSequence::lockForUpdate()->findOrFail($created->id);
-        } catch (QueryException $e) {
-            // Concurrent transaction inserted the sequence row first; re-fetch with lock
-            $existing = RegistrationSequence::lockForUpdate()
-                ->where('category_code', $code)
-                ->where('year', $year)
-                ->first();
-
-            if ($existing) {
-                return $existing;
-            }
-
-            throw $e;
-        }
+            ->firstOrFail();
     }
 
     private function attemptPostRegistrationDocuments(Member $member, ?User $actor): void

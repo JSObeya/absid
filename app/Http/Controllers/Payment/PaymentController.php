@@ -64,7 +64,7 @@ class PaymentController extends Controller
 
     public function sandboxCheckout(Request $request, string $reference): View
     {
-        abort_unless(config('absid.payments.sandbox_mode', true), 404);
+        abort_unless(PaymentService::sandboxEnabled(), 404);
         $payment = Payment::with('invoice')->where('reference', $reference)->firstOrFail();
         abort_unless($request->user()->id === $payment->user_id, 403);
 
@@ -73,7 +73,7 @@ class PaymentController extends Controller
 
     public function sandboxComplete(Request $request, string $reference): RedirectResponse
     {
-        abort_unless(config('absid.payments.sandbox_mode', true), 404);
+        abort_unless(PaymentService::sandboxEnabled(), 404);
         $payment = Payment::with('invoice')->where('reference', $reference)->firstOrFail();
         abort_unless($request->user()->id === $payment->user_id, 403);
 
@@ -127,7 +127,7 @@ class PaymentController extends Controller
                 return redirect()->route('member.invoices.index')->with('error', 'Could not reach Paystack to verify payment. Please try again shortly.');
             }
 
-            if (! $res->successful() || ! data_get($res->json(), 'status')) {
+            if (! $res->successful() || ! data_get($res->json(), 'status') || data_get($res->json(), 'data.reference') !== $reference) {
                 return redirect()->route('member.invoices.index')->with('error', 'Server-side payment verification with Paystack failed.');
             }
 
@@ -163,7 +163,7 @@ class PaymentController extends Controller
             return redirect()->route('member.invoices.index')->with('error', 'Could not reach Flutterwave to verify payment. Please try again shortly.');
         }
 
-        if (! $res->successful() || data_get($res->json(), 'status') !== 'success') {
+        if (! $res->successful() || data_get($res->json(), 'status') !== 'success' || data_get($res->json(), 'data.tx_ref') !== $reference) {
             return redirect()->route('member.invoices.index')->with('error', 'Server-side payment verification with Flutterwave failed.');
         }
 

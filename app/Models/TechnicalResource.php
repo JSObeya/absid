@@ -35,6 +35,6 @@ class TechnicalResource extends Model
 
     public function isPublished(): bool
     {
-        return $this->review_status === 'approved' && $this->published_at !== null;
+        return $this->review_status === 'approved' && $this->published_at?->isPast();
     }
 }

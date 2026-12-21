@@ -33,9 +33,9 @@ Route::get('/training', [PublicSiteController::class, 'trainingIndex'])->name('t
 Route::get('/training/{slug}', [PublicSiteController::class, 'trainingShow'])->name('training.show');
 Route::post('/training/{programme}/register', [PublicSiteController::class, 'trainingRegister'])->name('training.register');
 
-Route::get('/resources', [PublicSiteController::class, 'resourcesIndex'])->name('resources.index');
-Route::get('/resources/{slug}', [PublicSiteController::class, 'resourceShow'])->name('resources.show');
-Route::get('/resources/{slug}/download', [PublicSiteController::class, 'resourceDownload'])->name('resources.download');
+Route::get('/resources', [PublicSiteController::class, 'resourcesIndex'])->middleware(["active.user", "2fa"])->name('resources.index');
+Route::get('/resources/{slug}', [PublicSiteController::class, 'resourceShow'])->middleware(["active.user", "2fa"])->name('resources.show');
+Route::get('/resources/{slug}/download', [PublicSiteController::class, 'resourceDownload'])->middleware(["active.user", "2fa"])->name('resources.download');
 
 Route::get('/news', [PublicSiteController::class, 'newsIndex'])->name('news.index');
 Route::get('/news/{slug}', [PublicSiteController::class, 'newsShow'])->name('news.show');

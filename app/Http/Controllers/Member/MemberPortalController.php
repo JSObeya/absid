@@ -254,7 +254,7 @@ class MemberPortalController extends Controller
                 'account_number' => SystemSetting::getValue('bank_account_number', ''),
                 'instructions' => SystemSetting::getValue('bank_instructions', ''),
             ],
-            'sandboxMode' => (bool) config('absid.payments.sandbox_mode', true),
+            'sandboxMode' => \App\Services\Finance\PaymentService::sandboxEnabled(),
         ]);
     }
 

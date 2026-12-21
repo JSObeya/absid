@@ -9,7 +9,7 @@ return [
 
     'payments' => [
         'default_provider' => env('PAYMENT_DEFAULT_PROVIDER', 'paystack'),
-        'sandbox_mode' => (bool) env('PAYMENT_SANDBOX_MODE', true),
+        'sandbox_mode' => (bool) env('PAYMENT_SANDBOX_MODE', false),
         'paystack' => [
             'enabled' => (bool) env('PAYSTACK_ENABLED', true),
             'public_key' => env('PAYSTACK_PUBLIC_KEY', ''),
