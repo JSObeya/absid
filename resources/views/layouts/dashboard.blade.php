@@ -274,6 +274,9 @@
                     </div>
                 @endif
 
+                @if(!$isAdminArea)
+                    @include('layouts.site-menu',['menu'=>\App\Http\Controllers\Admin\SiteLayoutController::visibleMenu(\App\Http\Controllers\Admin\SiteLayoutController::layout())->where('location','member')])
+                @endif
                 @yield('content')
             </main>
         </div>

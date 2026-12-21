@@ -87,7 +87,7 @@
                 {{-- Desktop Links --}}
                 <div class="hidden lg:flex items-center gap-1 text-sm font-medium">
                     @php
-                        $customLinks = collect(($siteLayout ?? \App\Http\Controllers\Admin\SiteLayoutController::layout())['menus'])->where('enabled',1);
+                        $customLinks = \App\Http\Controllers\Admin\SiteLayoutController::visibleMenu($siteLayout ?? \App\Http\Controllers\Admin\SiteLayoutController::layout());
                         $headerMenu = $customLinks->where('location','header');
                         $navLinks = [
                             ['route' => 'home', 'label' => 'Home'],
@@ -144,6 +144,9 @@
             </div>
 
             {{-- Mobile Menu --}}
+            @if($customLinks->where('location','mobile')->whereNull('parent')->isNotEmpty())
+                @php($headerMenu=$customLinks->where('location','mobile'))
+            @endif
             <div id="mobile-menu" x-show="mobileOpen" x-transition x-cloak class="lg:hidden border-t border-slate-200 py-3 space-y-1">
                 @if($headerMenu->whereNull('parent')->isNotEmpty())
                     @include('layouts.site-menu', ['menu'=>$headerMenu])
@@ -256,6 +259,7 @@
         </div>
         <nav aria-label="Additional links" class="mx-auto flex max-w-7xl flex-wrap px-4">
             @include('layouts.site-menu', ['menu'=>$customLinks->where('location','footer')])
+            @include('layouts.site-menu', ['menu'=>$customLinks->where('location','quick')])
         </nav>
     </footer>
 

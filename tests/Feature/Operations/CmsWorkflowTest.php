@@ -23,6 +23,21 @@ class CmsWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_scheduled_campaign_and_page_menu_disappear_when_due(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        $this->actingAs(User::factory()->create(['email_verified_at'=>now()])->assignRole('public_relations_officer'));
+        $page=Page::create(['title'=>'Transient','slug'=>'transient','body'=>'Example','status'=>'published','expires_at'=>now()->addHour()]);
+        $this->post(route('admin.cms.layout.save'),[
+            'mode'=>'live','order'=>range(0,16),'visible'=>[0,9,10,11,12,13,14,15,16],
+            'banners'=>[['headline'=>'Campaign one','end'=>now('Africa/Lagos')->addHour()->format('Y-m-d\TH:i')],['headline'=>'Campaign two']],
+            'links'=>[1=>['location'=>'mobile','visibility'=>'signed','label'=>'Transient link','target'=>'page:'.$page->id,'order'=>1,'enabled'=>1]],
+        ])->assertSessionHasNoErrors();
+        $this->get(route('home'))->assertOk()->assertSee('Transient link')->assertSee('Campaign one')->assertDontSee('Campaign two');
+        $this->travel(61)->minutes();
+        $this->get(route('home'))->assertOk()->assertDontSee('Transient link')->assertSee('Campaign two');
+    }
+
     public function test_assignment_approval_expiry_and_bulk_controls(): void
     {
         $this->seed(ProductionSeeder::class);

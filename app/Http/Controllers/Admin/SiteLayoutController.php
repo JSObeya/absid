@@ -12,17 +12,25 @@ use Illuminate\Validation\ValidationException;
 
 class SiteLayoutController extends Controller
 {
-    public const SECTIONS = ['Hero', 'Vision and mission', 'Objectives', 'Membership fees', 'Application process', 'Events, news and resources', 'Featured members', 'Partners', 'FAQs'];
+    public const SECTIONS = ['Hero', 'Vision and mission', 'Objectives', 'Membership fees', 'Application process', 'Events, news and resources', 'Featured members', 'Partners', 'FAQs',
+        'Introduction','Upcoming events','Latest news','Technical resources','Gallery','Safety notices','Join ABSID','Contact'];
 
     public const LINKS = ['home', 'about', 'membership.info', 'directory.index', 'training.index', 'resources.index', 'news.index', 'partners.index', 'contact.show', 'verify.index', 'register'];
 
     public static function layout(bool $draft = false): array
     {
-        $base = ['sections' => array_keys(self::SECTIONS), 'menus' => [], 'headline' => null, 'hero' => []];
+        $base = ['sections' => range(0,8), 'menus' => [], 'headline' => null, 'hero' => [], 'banners'=>[]];
         $live = SystemSetting::getValue('site_layout_live', []) + $base;
 
         if (! $draft) {
             $now = now('Africa/Lagos')->format('Y-m-d\TH:i');
+            foreach ($live['banners'] as $banner) {
+                if (($banner['start'] ?? '') <= $now && (empty($banner['end']) || $banner['end'] > $now)) {
+                    $live['hero']=$banner;
+                    $live['headline']=$banner['headline'];
+                    break;
+                }
+            }
             $hero = $live['hero'];
             if ((! empty($hero['start']) && $hero['start'] > $now) || (! empty($hero['end']) && $hero['end'] <= $now)) {
                 $live['hero'] = [];
@@ -31,6 +39,23 @@ class SiteLayoutController extends Controller
         }
 
         return $draft ? SystemSetting::getValue('site_layout_draft', []) + $live : $live;
+    }
+
+    public static function visibleMenu(array $layout)
+    {
+        $links=collect($layout['menus'])->where('enabled',1)->filter(fn ($link) => match ($link['visibility'] ?? 'all') {
+            'guest'=>auth()->guest(), 'signed'=>auth()->check(), default=>true,
+        });
+        $ids=$links->pluck('target')->filter(fn ($target)=>str_starts_with($target,'page:'))->map(fn ($target)=>(int)substr($target,5));
+        $pages=$ids->isEmpty()?collect():\App\Models\Page::whereKey($ids->all())->get()->filter->isPublished()->keyBy('id');
+        return $links->map(function ($link) use ($pages) {
+            if (str_starts_with($link['target'],'page:')) {
+                $page=$pages->get((int)substr($link['target'],5));
+                if (!$page) return null;
+                $link['href']=route('page.show',$page->slug);
+            }
+            return $link;
+        })->filter();
     }
 
     public function edit()
@@ -59,13 +84,26 @@ class SiteLayoutController extends Controller
             'hero.secondary' => 'nullable|string|max:40',
             'hero.primary_route' => 'nullable|in:'.implode(',', self::LINKS),
             'hero.secondary_route' => 'nullable|in:'.implode(',', self::LINKS),
-            'order' => 'required|array:0,1,2,3,4,5,6,7,8',
+            'banners'=>'array|max:3',
+            'banners.*'=>'array:headline,start,end,support,image,alt,primary,secondary,primary_route,secondary_route',
+            'banners.*.headline'=>'nullable|string|max:160',
+            'banners.*.start'=>'nullable|date_format:Y-m-d\TH:i',
+            'banners.*.end'=>'nullable|date_format:Y-m-d\TH:i',
+            'banners.*.support'=>'nullable|string|max:500',
+            'banners.*.image'=>'nullable|integer',
+            'banners.*.alt'=>'nullable|string|max:255',
+            'banners.*.primary'=>'nullable|string|max:40',
+            'banners.*.secondary'=>'nullable|string|max:40',
+            'banners.*.primary_route'=>'nullable|in:'.implode(',', self::LINKS),
+            'banners.*.secondary_route'=>'nullable|in:'.implode(',', self::LINKS),
+            'order' => 'required|array:'.implode(',',array_keys(self::SECTIONS)),
             'order.*' => 'integer|min:0|max:99',
             'visible' => 'required|array|min:1',
-            'visible.*' => 'integer|between:0,8|distinct',
+            'visible.*' => 'integer|between:0,16|distinct',
             'links' => 'nullable|array|max:24',
             'links.*.label' => 'nullable|string|max:45',
-            'links.*.location' => 'required|in:header,footer',
+            'links.*.location' => 'required|in:header,footer,mobile,quick,member',
+            'links.*.visibility'=>'nullable|in:all,signed,guest',
             'links.*.target' => 'nullable|string|max:500',
             'links.*.parent' => 'nullable|integer|min:1|max:24',
             'links.*.order' => 'required|integer|between:0,99',
@@ -84,7 +122,8 @@ class SiteLayoutController extends Controller
             $target = $row['target'] ?? '';
             $external = str_starts_with($target, 'https://') && filter_var($target, FILTER_VALIDATE_URL)
                 && ! parse_url($target, PHP_URL_USER) && ! str_contains($target, '\\');
-            if (! is_numeric($index) || empty($row['label']) || (! in_array($target, self::LINKS, true) && ! $external)) {
+            $internal=preg_match('/^page:([1-9]\d{0,17})$/D',$target,$matches) && \App\Models\Page::find($matches[1])?->isPublished();
+            if (! is_numeric($index) || empty($row['label']) || (! in_array($target, self::LINKS, true) && ! $external && ! $internal)) {
                 throw ValidationException::withMessages(['links' => 'Enter a label and an approved route or HTTPS URL.']);
             }
             if ($parent = $row['parent'] ?? null) {
@@ -107,7 +146,22 @@ class SiteLayoutController extends Controller
         if (! $order) {
             throw ValidationException::withMessages(['order' => 'Choose a position for each visible section.']);
         }
-        $layout = ['hero' => $hero, 'sections' => array_keys($order), 'menus' => $menus, 'headline' => $data['headline'] ?? null];
+        $banners=[];
+        foreach ($data['banners'] ?? [] as $banner) {
+            if (empty($banner['headline'])) continue;
+            if (!empty($banner['end']) && $banner['end']<=($banner['start']??'')) {
+                throw ValidationException::withMessages(['banners'=>'Check the banner date range.']);
+            }
+            if (!empty($banner['image'])) {
+                if (empty($banner['alt'])) throw ValidationException::withMessages(['banners'=>'Describe the banner image.']);
+                MediaItem::where('is_published',true)->whereNull('archived_at')->where('mime','like','image/%')->findOrFail($banner['image']);
+            }
+            $banners[]=$banner;
+        }
+        if (isset($order[5]) && array_intersect([10,11,12],array_keys($order))) {
+            throw ValidationException::withMessages(['visible'=>'Disable the combined section before choosing separate feeds.']);
+        }
+        $layout = ['banners'=>$banners,'hero' => $hero, 'sections' => array_keys($order), 'menus' => $menus, 'headline' => $data['headline'] ?? null];
         $setting = SystemSetting::setValue('site_layout_'.$data['mode'], $layout, 'cms', 'json', false, $request->user()->id);
         if ($live) {
             SystemSetting::setValue('site_layout_draft', $layout, 'cms', 'json', false, $request->user()->id);

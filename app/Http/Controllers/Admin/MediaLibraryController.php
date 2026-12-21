@@ -60,6 +60,7 @@ class MediaLibraryController extends Controller
             if (in_array($action, ['delete', 'replace', 'archive'], true)) {
                 foreach (['site_layout_live', 'site_layout_draft'] as $key) {
                     $layout = SystemSetting::getValue($key, []);
+                    abort_if(collect($layout['banners'] ?? [])->contains('image',$item->id),409,'Remove the campaign image first.');
                     abort_if((int) data_get($layout, 'hero.image') === $item->id, 409, 'Remove the banner reference first.');
                 }
                 abort_if(\App\Models\Faq::where('answer','like','%/media/files/'.$item->id.'%')->exists(),409,'Remove the FAQ reference first.');

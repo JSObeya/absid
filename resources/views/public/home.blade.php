@@ -220,10 +220,13 @@
 </section>
 
 @break
+@case(10)
+@case(11)
+@case(12)
 @case(5)
 {{-- Upcoming Training, Announcements & Technical Resources --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-1 lg:grid-cols-3 gap-8">
-    {{-- Training & Events --}}
+    @if(in_array($sectionId,[5,10]))
     <div class="bg-white rounded-2xl border border-slate-200 p-6">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-bold text-[#0F172A]">Upcoming Training &amp; Events</h2>
@@ -240,7 +243,8 @@
         @endforelse
     </div>
 
-    {{-- Latest News --}}
+    @endif
+    @if(in_array($sectionId,[5,11]))
     <div class="bg-white rounded-2xl border border-slate-200 p-6">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-bold text-[#0F172A]">Latest Announcements</h2>
@@ -256,7 +260,8 @@
         @endforelse
     </div>
 
-    {{-- Technical Resources --}}
+    @endif
+    @if(in_array($sectionId,[5,12]))
     <div class="bg-white rounded-2xl border border-slate-200 p-6">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-bold text-[#0F172A]">Technical &amp; Safety Resources</h2>
@@ -271,6 +276,7 @@
             <p class="text-sm text-slate-500 py-4">Reviewed solar installation and safety guides will be published here.</p>
         @endforelse
     </div>
+    @endif
 </section>
 
 @break
@@ -335,6 +341,34 @@
             </div>
         @endforeach
     </div>
+</section>
+@break
+@case(9)
+@case(13)
+@case(14)
+@case(15)
+@case(16)
+@php
+    [$label,$destination]=match($sectionId){
+        9=>['About ABSID','about'],13=>['Photo gallery','gallery.index'],14=>['Public safety awareness','news.index'],
+        15=>['Apply for membership','register'],16=>['Contact ABSID','contact.show']
+    };
+@endphp
+<section class="mx-auto max-w-5xl px-6 py-8">
+    <h2 class="text-xl font-bold text-green-900"><a class="underline" href="{{ route($destination) }}">{{ $label }}</a></h2>
+    @if($sectionId===9)<p>The Association of Benue Solar Installers and Dealers is a professional, non-profit and non-partisan association.</p>@endif
+    @if($sectionId===14)
+        @foreach(\App\Models\Post::published()->where('category','safety_campaign')->latest('published_at')->limit(3)->get() as $notice)
+            <a class="block py-2 underline" href="{{ route('news.show',$notice->slug) }}">{{ $notice->title }}</a>
+        @endforeach
+    @endif
+    @if($sectionId===13)
+        <div class="grid gap-4 sm:grid-cols-3">
+        @foreach(\App\Models\MediaItem::where('is_published',true)->whereNull('archived_at')->where('mime','like','image/%')->latest()->limit(3)->get() as $photo)
+            <img class="w-full rounded-lg" loading="lazy" alt="{{ $photo->alt_text }}" src="{{ route('media.file',$photo) }}">
+        @endforeach
+        </div>
+    @endif
 </section>
 @break
 @endswitch

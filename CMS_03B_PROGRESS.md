@@ -24,3 +24,5 @@ Final local regression after policy changes passed 44 tests with 627 assertions.
 
 ## Editorial acceptance pass
 Added assigned review, pending queue, bulk withdrawal, expiry, two templates, article tags, related and featured display, FAQ archive, library images and Quill table controls. CmsWorkflowTest passed 9 tests and 134 assertions before the editor changes. Vite built with a main chunk warning. Browser interaction, taxonomy management and full regression remain open.
+
+Homepage and navigation pass. Added independent feeds, introductions, gallery, safety, contact and application sections, three priority campaigns, published page links and audience-specific mobile, member and quick menus. CmsWorkflowTest passed 10 tests and 142 assertions. Browser review remains open.
