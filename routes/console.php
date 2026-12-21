@@ -6,3 +6,6 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('queue:work --stop-when-empty --max-time=45 --tries=3')
     ->everyMinute()
     ->withoutOverlapping(2);
+
+Schedule::call(fn () => app(\App\Services\ContentRevisionService::class)->publishDue())
+    ->name('cms-publish-due')->everyMinute()->withoutOverlapping(5);

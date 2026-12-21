@@ -115,7 +115,7 @@ class SecurityHardening03ATest extends TestCase
                 'current_password' => 'StrongPass123!',
                 'current_code' => '000000',
             ])
-            ->assertSessionHasErrors('current_code');
+            ->assertRedirect()->assertSessionHasErrors('current_code');
 
         // Valid current password + valid current TOTP code initiates replacement
         $validOldCode = $twoFactor->getCode($originalSecret, (int) floor(time() / 30));

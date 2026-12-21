@@ -30,6 +30,14 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::preventLazyLoading(! app()->isProduction());
 
+        foreach (\App\Services\ContentRevisionService::TYPES as $type) {
+            $type::saved(function (Model $item) {
+                if ($item->wasRecentlyCreated || $item->wasChanged()) {
+                    app(\App\Services\ContentRevisionService::class)->record($item);
+                }
+            });
+        }
+
         Gate::policy(Application::class, ApplicationPolicy::class);
         Gate::policy(Payment::class, PaymentPolicy::class);
         Gate::policy(WelfareCase::class, WelfareCasePolicy::class);

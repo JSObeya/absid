@@ -59,7 +59,7 @@
                                 <p class="text-[11px] text-slate-500">{{ str_replace('_', ' ', $p->category) }} &bull; Status: <strong>{{ strtoupper($p->status) }}</strong> &bull; /news/{{ $p->slug }}</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <a href="{{ route('admin.cms.posts.preview', $p) }}" target="_blank" class="rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold">Preview</a>
+                                <a class="underline" href="{{ route('admin.cms.history', ['posts', $p]) }}">Review and history</a> <a href="{{ route('admin.cms.posts.preview', $p) }}" target="_blank" class="rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold">Preview</a>
                                 @can('cms.publish')
                                     @if($p->status !== 'published')
                                         <form method="POST" action="{{ route('admin.cms.posts.publish', $p) }}">
@@ -142,7 +142,7 @@
                                 <p class="font-mono text-[11px] text-slate-500">/p/{{ $pg->slug }} &bull; <strong>{{ strtoupper($pg->status) }}</strong></p>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <a href="{{ route('admin.cms.pages.preview', $pg) }}" target="_blank" class="rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold">Preview</a>
+                                <a class="underline" href="{{ route('admin.cms.history', ['pages', $pg]) }}">Review and history</a> <a href="{{ route('admin.cms.pages.preview', $pg) }}" target="_blank" class="rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold">Preview</a>
                                 @can('cms.publish')
                                     @if($pg->status !== 'published')
                                         <form method="POST" action="{{ route('admin.cms.pages.publish', $pg) }}">
@@ -235,6 +235,7 @@
                         </div>
                         <details class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2">
                             <summary class="cursor-pointer text-[11px] font-semibold text-[#14532D] dark:text-emerald-400">Edit FAQ</summary>
+                            <a class="underline" href="{{ route('admin.cms.history', ['faqs',$fq]) }}">Revision history</a>
                             <form method="POST" action="{{ route('admin.cms.faqs.update', $fq) }}" class="mt-2 space-y-2">
                                 @csrf
                                 <input type="text" name="category" value="{{ $fq->category }}" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">
