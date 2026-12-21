@@ -143,7 +143,11 @@ class OperationsAdminController extends Controller
         abort_unless($request->user()->can('resources.manage'), 403);
 
         return view('admin.operations.resources', [
-            'resources' => TechnicalResource::with('category')->latest()->paginate(15),
+            'resources' => TechnicalResource::with('category')
+                ->when($request->filled('q'), fn ($q) => $q->where('title','like','%'.$request->string('q').'%'))
+                ->when($request->filled('review_status'), fn ($q) => $q->where('review_status',$request->string('review_status')->toString()))
+                ->when($request->filled('resource_category_id'), fn ($q) => $q->where('resource_category_id',$request->integer('resource_category_id')))
+                ->latest()->paginate(15)->withQueryString(),
             'categories' => ResourceCategory::orderBy('sort_order')->get(),
         ]);
     }
@@ -155,10 +159,12 @@ class OperationsAdminController extends Controller
         $validated = $request->validate([
             'resource_category_id' => ['required', 'integer', 'exists:resource_categories,id'],
             'title' => ['required', 'string', 'max:200'],
-            'resource_type' => ['required', 'in:article,pdf,link,video'],
+            'resource_type' => ['required', 'in:'.implode(',',TechnicalResource::TYPES)],
             'summary' => ['nullable', 'string', 'max:500'],
             'body' => ['nullable', 'string'],
-            'external_url' => ['nullable', 'url', 'max:500'],
+            'external_url' => ['nullable', 'url:http,https', 'max:500'],
+            'publisher' => ['nullable','string','max:255'],
+            'equipment' => ['nullable','string','max:255'],
             'access_level' => ['required', 'in:public,members_only'],
             'source_attribution' => ['nullable', 'string', 'max:200'],
             'author_name' => ['nullable', 'string', 'max:150'],
@@ -167,7 +173,7 @@ class OperationsAdminController extends Controller
         ]);
 
         $safetyCritical = $request->boolean('is_safety_critical');
-        $canAutoApprove = ! $safetyCritical || $request->user()->can('resources.approve_safety');
+        $canAutoApprove = ! $safetyCritical && ! $request->boolean('draft');
         $filePath = null;
         if ($request->hasFile('resource_file')) {
             try {
@@ -179,36 +185,21 @@ class OperationsAdminController extends Controller
             }
         }
 
-        TechnicalResource::create([
+        $resource = TechnicalResource::create([
             ...collect($validated)->except(['is_safety_critical', 'resource_file'])->all(),
             'slug' => Str::slug($validated['title']).'-'.strtolower(Str::random(4)),
             'body' => $this->sanitizer->sanitize($validated['body'] ?? ''),
             'file_path' => $filePath,
             'is_safety_critical' => $safetyCritical,
-            'review_status' => $canAutoApprove ? 'approved' : 'pending_review',
+            'review_status' => $canAutoApprove ? 'approved' : ($request->boolean('draft') ? 'draft' : 'pending_review'),
             'reviewed_by' => $canAutoApprove ? $request->user()->id : null,
             'reviewed_at' => $canAutoApprove ? now() : null,
             'published_at' => $canAutoApprove ? now() : null,
             'created_by' => $request->user()->id,
         ]);
 
-        return back()->with('success', $canAutoApprove ? 'Technical resource published.' : 'Safety-critical resource queued for authorized technical review.');
-    }
-
-    public function approveResource(Request $request, TechnicalResource $resource): RedirectResponse
-    {
-        abort_unless($request->user()->can('resources.approve_safety'), 403);
-
-        $resource->update([
-            'review_status' => 'approved',
-            'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
-            'published_at' => $resource->published_at ?? now(),
-        ]);
-
-        $this->audit->log('resource.safety_approved', $resource, null, ['title' => $resource->title], $request->user());
-
-        return back()->with('success', "Technical resource [{$resource->title}] approved and published.");
+        $this->audit->log('resource.created', $resource);
+        return back()->with('success', 'Resource saved. Current state: '.$resource->review_status);
     }
 
     // --- PARTNERSHIPS ---

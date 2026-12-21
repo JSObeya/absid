@@ -146,6 +146,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa'])->group(function ()
 
         // Active Registered Members Only
         Route::middleware('active.member')->group(function () {
+            Route::post('/knowledge/{resource}/bookmark', [\App\Http\Controllers\Member\KnowledgeController::class,'bookmark'])->name('knowledge.bookmark');
             Route::get('/documents', [MemberPortalController::class, 'documents'])->name('documents.index');
             Route::get('/certificates/{certificate}/preview', [MemberPortalController::class, 'previewCertificate'])->name('certificates.preview');
             Route::get('/certificates/{certificate}/download', [MemberPortalController::class, 'downloadCertificate'])->name('certificates.download');
@@ -230,7 +231,12 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
 
         Route::get('/resources', [OperationsAdminController::class, 'resourcesIndex'])->name('resources.index');
         Route::post('/resources', [OperationsAdminController::class, 'storeResource'])->name('resources.store');
-        Route::post('/resources/{resource}/approve', [OperationsAdminController::class, 'approveResource'])->name('resources.approve');
+        Route::controller(\App\Http\Controllers\Admin\ResourceReviewController::class)->group(function () {
+            Route::post('/resources/categories', 'category')->name('resources.category');
+            Route::get('/resources/{resource}/review', 'show')->name('resources.review');
+            Route::post('/resources/{resource}/approve', 'decide')->name('resources.approve');
+            Route::post('/resources/{resource}/workflow/{decision}', 'decide')->whereIn('decision',['edit','submit','correct','reject','archive','withdraw','supersede'])->name('resources.decide');
+        });
 
         Route::get('/partners', [OperationsAdminController::class, 'partnersIndex'])->name('partners.index');
         Route::post('/partners', [OperationsAdminController::class, 'storePartner'])->name('partners.store');

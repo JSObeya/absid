@@ -56,6 +56,41 @@ class CmsWorkflowTest extends TestCase
         $this->assertNotSame($item->file_path,$item->fresh()->file_path);
     }
 
+    public function test_revision_specific_safety_review(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        $officer = User::factory()->create(['email_verified_at'=>now()])->assignRole('public_relations_officer');
+        $reviewer = User::factory()->create(['email_verified_at'=>now()])->assignRole('training_officer');
+        $this->actingAs($officer)->post(route('admin.resources.category'), ['name'=>'Fixture category'])->assertSessionHasNoErrors();
+        $data = ['resource_category_id'=>\App\Models\ResourceCategory::whereSlug('fixture-category')->firstOrFail()->id,
+            'title'=>'Fixture item','resource_type'=>'checklist','access_level'=>'public','is_safety_critical'=>1];
+        $this->post(route('admin.resources.store'),$data)->assertSessionHasNoErrors();
+        $item = \App\Models\TechnicalResource::whereTitle('Fixture item')->firstOrFail();
+        $this->get(route('admin.resources.index'))->assertOk();
+        $this->get(route('admin.resources.review',$item))->assertOk();
+        $approve = route('admin.resources.approve',$item);
+        $op = fn ($action) => route('admin.resources.decide',[$item,$action]);
+        $this->post($approve,['version'=>1])->assertForbidden();
+        $this->actingAs($reviewer)->post($op('correct'),['version'=>1,'comment'=>'Check sources'])->assertRedirect();
+        $this->actingAs($officer)->post($op('edit'),$data+['version'=>1,'body'=>'Fixture text'])->assertRedirect();
+        $this->assertSame(2,$item->fresh()->version);
+        $this->post($op('submit'),['version'=>2,'reviewer'=>$reviewer->id])->assertRedirect();
+        $this->actingAs($reviewer)->post($approve,['version'=>1])->assertStatus(409);
+        $this->post($approve,['version'=>2])->assertSessionHasErrors('checks');
+        $this->post($approve,['version'=>2,'checks'=>\App\Http\Controllers\Admin\ResourceReviewController::CHECKS])->assertRedirect();
+        $this->assertTrue($item->fresh()->isPublished());
+        \Illuminate\Support\Facades\Notification::fake();
+        $item->fresh()->update(['next_review'=>now()->subDay()->toDateString()]);
+        app(\App\Services\ReviewReminderService::class)->send();
+        app(\App\Services\ReviewReminderService::class)->send();
+        \Illuminate\Support\Facades\Notification::assertSentToTimes($reviewer,\App\Notifications\TechnicalReviewReminder::class,1);
+        $item->fresh()->update(['body'=>'Changed']);
+        $this->assertFalse($item->fresh()->isPublished());
+        auth()->logout();
+        $this->get(route('resources.index',['q'=>'Fixture item']))->assertDontSee(route('resources.show',$item->slug));
+        $this->get(route('resources.show',$item->slug))->assertNotFound();
+    }
+
     public function test_overview_permissions_and_page_integrity(): void
     {
         $this->seed(ProductionSeeder::class);

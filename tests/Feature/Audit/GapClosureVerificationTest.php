@@ -153,7 +153,7 @@ class GapClosureVerificationTest extends TestCase
         $res = TechnicalResource::where('title', 'DC Arc Fault Protection Guide')->firstOrFail();
         $this->assertSame('pending_review', $res->review_status);
 
-        $this->actingAs($superAdmin)->post(route('admin.resources.approve', $res))->assertRedirect();
+        $this->actingAs($superAdmin)->post(route('admin.resources.approve', $res), ['version'=>1,'checks'=>\App\Http\Controllers\Admin\ResourceReviewController::CHECKS])->assertRedirect();
         $this->assertSame('approved', $res->fresh()->review_status);
 
         // DEF-08: Partnership activity logging

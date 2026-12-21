@@ -53,7 +53,7 @@ class PublicSiteController extends Controller
             'verifiedStats' => $this->analytics->getPublicVerifiedStats(),
             'upcomingEvents' => TrainingProgramme::where('status', 'published')->where('starts_at', '>=', now())->orderBy('starts_at')->limit(3)->get(),
             'latestPosts' => Post::published()->latest('published_at')->limit(3)->get(),
-            'featuredResources' => TechnicalResource::with('category')->where('access_level', 'public')->where('review_status', 'approved')->where('published_at', '<=', now())->latest('published_at')->limit(3)->get(),
+            'featuredResources' => TechnicalResource::with('category')->where('access_level', 'public')->released()->latest('published_at')->limit(3)->get(),
             'featuredListings' => DirectoryListing::with(['member.category', 'member.specializations'])
                 ->where('consent_given', true)
                 ->where('approval_status', 'approved')
@@ -272,9 +272,15 @@ class PublicSiteController extends Controller
     {
         $isMember = $request->user()?->isActiveMember() ?? false;
 
+        $request->validate(['q'=>'nullable|string|max:180','category'=>'nullable|string|max:120','collection'=>'nullable|in:saved,downloads,safety']);
+        $collection = $request->query('collection');
         $resources = TechnicalResource::with('category')
-            ->where('review_status', 'approved')
-            ->where('published_at', '<=', now())
+            ->when($collection === 'safety', fn ($q) => $q->where('is_safety_critical',true))
+            ->when($isMember && in_array($collection,['saved','downloads'],true), function ($query) use ($collection, $request) {
+                $table = $collection === 'saved' ? 'resource_bookmarks' : 'resource_downloads';
+                $query->whereIn('id', \Illuminate\Support\Facades\DB::table($table)->where('user_id',$request->user()->id)->select('resource_id'));
+            })
+            ->released()
             ->when(! $isMember, fn ($q) => $q->where('access_level', 'public'))
             ->when($request->query('category'), fn ($q, $slug) => $q->whereHas('category', fn ($cq) => $cq->where('slug', $slug)))
             ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$s}%")->orWhere('summary', 'like', "%{$s}%")))
@@ -293,8 +299,7 @@ class PublicSiteController extends Controller
     {
         $resource = TechnicalResource::with('category')
             ->where('slug', $slug)
-            ->where('review_status', 'approved')
-            ->where('published_at', '<=', now())
+            ->released()
             ->firstOrFail();
 
         if ($resource->access_level === 'members_only' && ! ($request->user()?->isActiveMember() || $request->user()?->can('resources.manage'))) {
@@ -311,6 +316,7 @@ class PublicSiteController extends Controller
         $canManage = $user?->can('resources.manage') || $user?->can('resources.approve_safety');
 
         // Enforce technical approval before public/member download
+        abort_unless(in_array($resource->access_level, ['public','members_only'], true), 403);
         $isApprovedAndPublished = $resource->isPublished();
         if (! $isApprovedAndPublished && ! $canManage) {
             abort(403, 'This technical resource has not been approved for download.');
@@ -340,6 +346,11 @@ class PublicSiteController extends Controller
             $headers['Cache-Control'] = 'private, no-store, max-age=0';
         }
 
+        if ($isApprovedAndPublished && ! $request->isMethod('HEAD')) {
+            \Illuminate\Support\Facades\DB::table('resource_downloads')->insert([
+                'resource_id'=>$resource->id, 'user_id'=>$user?->id, 'version'=>$resource->version, 'created_at'=>now(),
+            ]);
+        }
         return Storage::disk('private')->download($resource->file_path, $safeName, $headers);
     }
 

@@ -33,6 +33,7 @@ class CmsDashboardController extends Controller
             'FAQs' => Faq::count(),
         ];
         if ($user->canAny(['resources.manage', 'resources.approve_safety'])) {
+            $stats['Overdue reviews'] = TechnicalResource::released()->where('next_review','<',now('Africa/Lagos')->toDateString())->count();
             $stats['Technical resources'] = TechnicalResource::count();
             $stats['Awaiting technical review'] = TechnicalResource::where('review_status', 'pending_review')->count();
         }

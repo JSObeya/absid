@@ -21,6 +21,14 @@
             @if($resource->source_attribution) &bull; Source: {{ $resource->source_attribution }} @endif
         </p>
 
+        <p class="my-3 text-sm">Version {{ $resource->version }} · Approved {{ $resource->reviewed_at?->format('j M Y') }} {{ $resource->publisher }} {{ $resource->equipment }}</p>
+        @if(auth()->user()?->isActiveMember())
+            @php($saved = \Illuminate\Support\Facades\DB::table('resource_bookmarks')->where(['user_id'=>auth()->id(),'resource_id'=>$resource->id])->exists())
+            <form action="{{ route('member.knowledge.bookmark',$resource) }}" method="post">
+                @csrf
+                <button name="remove" value="{{ (int)$saved }}" class="underline">{{ $saved ? 'Remove bookmark' : 'Save to my knowledge centre' }}</button>
+            </form>
+        @endif
         @if($resource->file_path || $resource->external_url)
             <div class="mt-5 flex flex-wrap items-center gap-3">
                 @if($resource->file_path)

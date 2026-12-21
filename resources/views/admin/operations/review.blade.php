@@ -1,0 +1,75 @@
+@extends('layouts.dashboard')
+@section('title','Technical review')
+@section('page_title','Technical review')
+@section('content')
+<div class="space-y-5">
+    <h1 class="text-xl font-bold">{{ $item->title }} · v{{ $item->version }}</h1>
+    <p>{{ $item->review_status }} · {{ $item->access_level }} · {{ $item->author_name }} · {{ $item->source_attribution }}</p>
+    <p>{{ $item->summary }}</p>
+    <article>{!! app(\App\Services\Security\HtmlSanitizerService::class)->sanitize($item->body) !!}</article>
+    <p>{{ $item->external_url }} · {{ $item->publisher }} · {{ $item->equipment }}</p>
+    @if($item->file_path)<a class="underline" href="{{ route('resources.download',$item->slug) }}">Inspect attachment</a>@endif
+    @can('resources.manage')
+        <details class="rounded-lg border p-4">
+            <summary class="cursor-pointer">Edit resource and withdraw changed content for review</summary>
+            <form action="{{ route('admin.resources.decide', [$item,'edit']) }}" method="post" enctype="multipart/form-data" class="grid gap-3">
+                @csrf <input type="hidden" name="version" value="{{ $item->version }}">
+                @foreach(['title','author_name','publisher','source_attribution','equipment','external_url','summary','body'] as $field)
+                    <label>{{ ucfirst(str_replace('_',' ',$field)) }}
+                        <textarea class="block w-full rounded text-slate-900" rows="{{ $field==='body' ? 8 : 1 }}" name="{{ $field }}">{{ old($field,$item->$field) }}</textarea>
+                    </label>
+                @endforeach
+                <select name="resource_category_id" class="text-slate-900" aria-label="Category">
+                    @foreach($categories as $category)<option value="{{ $category->id }}" @selected($category->id===$item->resource_category_id)>{{ $category->name }}</option>@endforeach
+                </select>
+                @foreach(['resource_type'=>\App\Models\TechnicalResource::TYPES,'access_level'=>['public','members_only']] as $key=>$options)
+                    <select class="text-slate-900" name="{{ $key }}" aria-label="{{ $key }}">
+                        @foreach($options as $value)<option @selected($value===$item->$key)>{{ $value }}</option>@endforeach
+                    </select>
+                @endforeach
+                <label>Replace PDF <input type="file" accept=".pdf" name="resource_file"></label>
+                <label><input type="checkbox" name="is_safety_critical" value="1" @checked($item->is_safety_critical) @disabled($item->is_safety_critical)> Safety-critical</label>
+                <button class="rounded bg-[#14532D] p-3 text-white">Save revision</button>
+            </form>
+        </details>
+        @if(in_array($item->review_status,['draft','pending_review','corrections_required','rejected']))
+            <form action="{{ route('admin.resources.decide',[$item,'submit']) }}" method="post">
+                @csrf <input type="hidden" name="version" value="{{ $item->version }}">
+                <select name="reviewer" required class="text-slate-900" aria-label="Reviewer">
+                    @foreach($reviewers as $person)<option value="{{ $person->id }}">{{ $person->name }}</option>@endforeach
+                </select>
+                <button>Assign and submit</button>
+            </form>
+        @endif
+        <div class="flex flex-wrap gap-4">
+            @foreach(['withdraw','supersede','archive'] as $op)
+                <form method="post" action="{{ route('admin.resources.decide',[$item,$op]) }}">
+                    @csrf <input type="hidden" name="version" value="{{ $item->version }}">
+                    <button class="underline">{{ ucfirst($op) }}</button>
+                </form>
+            @endforeach
+        </div>
+    @endcan
+    @can('resources.approve_safety')
+        @if($item->review_status==='pending_review' && (!$item->assigned_to || $item->assigned_to===auth()->id()))
+            <form class="grid gap-3 rounded-lg border p-5" method="post" action="{{ route('admin.resources.approve',$item) }}">
+                @csrf <input type="hidden" name="version" value="{{ $item->version }}">
+                @foreach($checks as $check)
+                    <label><input type="checkbox" name="checks[]" value="{{ $check }}"> {{ $check }}</label>
+                @endforeach
+                <textarea name="comment" class="rounded text-slate-900" placeholder="Review observations"></textarea>
+                <label>Next review <input type="date" name="next_review" class="text-slate-900"></label>
+                <label>Publish in Lagos time (blank for immediate release) <input type="datetime-local" name="release" class="text-slate-900"></label>
+                <button class="rounded bg-[#14532D] p-3 text-white">Approve and authorize release</button>
+                <button formaction="{{ route('admin.resources.decide',[$item,'correct']) }}">Request corrections</button>
+                <button formaction="{{ route('admin.resources.decide',[$item,'reject']) }}">Reject</button>
+            </form>
+        @endif
+    @endcan
+    <h2 class="font-bold">Decision history</h2>
+    @foreach($history as $row)
+        <p>{{ $row->created_at }} UTC · v{{ $row->version }} · User {{ $row->user_id }} · {{ $row->decision }} · {{ $row->comment }}</p>
+    @endforeach
+    {{ $history->links() }}
+</div>
+@endsection

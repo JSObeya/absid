@@ -13,6 +13,14 @@
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 lg:grid-cols-4 gap-8">
     <aside class="space-y-2">
+        @if($isMember)
+            <h2 class="font-bold">My knowledge centre</h2>
+            @foreach(['saved'=>'Saved resources','downloads'=>'Previously downloaded','safety'=>'Safety updates'] as $key=>$label)
+                <a class="block px-2 py-1 underline" href="{{ route('resources.index',['collection'=>$key]) }}">{{ $label }}</a>
+            @endforeach
+        @else
+            <a href="{{ route('membership.info') }}" class="block underline">Explore membership for more resources</a>
+        @endif
         <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 px-2 mb-2">Categories</h2>
         <a href="{{ route('resources.index') }}" class="block rounded-lg px-3 py-2 text-sm {{ !request('category') ? 'bg-emerald-50 text-[#14532D] font-semibold' : 'text-slate-700 hover:bg-slate-100' }}">All Categories</a>
         @foreach($categories as $cat)
@@ -25,7 +33,8 @@
     <div class="lg:col-span-3 space-y-6">
         <form method="GET" action="{{ route('resources.index') }}" class="flex gap-2">
             @if(request('category'))<input type="hidden" name="category" value="{{ request('category') }}">@endif
-            <input type="text" name="q" value="{{ request('q') }}" placeholder="Search technical guides..." class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm">
+            @if(request('collection'))<input type="hidden" name="collection" value="{{ request('collection') }}">@endif
+            <input type="text" name="q" aria-label="Search technical guides" value="{{ request('q') }}" placeholder="Search technical guides..." class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm">
             <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2.5 text-sm">Search</button>
         </form>
 
