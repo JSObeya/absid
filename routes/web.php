@@ -240,6 +240,8 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::get('/resources', [OperationsAdminController::class, 'resourcesIndex'])->name('resources.index');
         Route::post('/resources', [OperationsAdminController::class, 'storeResource'])->name('resources.store');
         Route::controller(ResourceReviewController::class)->group(function () {
+            Route::post('/resources/review-settings', 'policy')->name('resources.policy');
+            Route::post('/resources/categories/{category}', 'updateCategory')->name('resources.category.update');
             Route::post('/resources/categories', 'category')->name('resources.category');
             Route::get('/resources/{resource}/review', 'show')->name('resources.review');
             Route::post('/resources/{resource}/approve', 'decide')->name('resources.approve');

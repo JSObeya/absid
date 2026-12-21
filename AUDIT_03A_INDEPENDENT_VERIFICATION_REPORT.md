@@ -33,3 +33,7 @@ S refers to tests/Feature/Audit/SecurityHardening03ATest.php with the indicated 
 
 First pass 35/36 passed, 496 assertions. Production simulation enabled real CSRF and returned 419 before controller. Added valid test token without disabling middleware.
 Second pass after fixes passed all 36 tests and 502 assertions in 63.504 seconds. Local gate cleared for incremental development only. No browser, production or live payment verification.
+
+## Follow-up concurrency evidence
+
+Six parallel PHP CLI workers bootstrapped Laravel against the isolated test database, checked the connection name, waited at a common start time and called generateUniqueRegistrationNumber for one fresh category/year key. All six returned distinct values with suffixes 000001–000006. This covers concurrent first-use allocation only. It does not demonstrate simultaneous completion of paid applications or test failure recovery across multiple payment gateways.

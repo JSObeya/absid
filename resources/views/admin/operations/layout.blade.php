@@ -7,6 +7,33 @@
     <label class="block">Hero headline
         <input name="headline" class="w-full rounded-lg text-slate-900" value="{{ old('headline',$layout['headline']) }}" maxlength="160" placeholder="Use existing headline">
     </label>
+    @php($hero = $layout['hero'])
+    <details class="rounded-xl border p-4">
+        <summary class="cursor-pointer font-bold">Banner, buttons and publication window</summary>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <label>Supporting text<textarea class="block w-full text-slate-900" name="hero[support]">{{ $hero['support'] ?? '' }}</textarea></label>
+            <label>Approved background
+                <select class="block w-full text-slate-900" name="hero[image]">
+                    <option value="">No image</option>
+                    @foreach($images as $id=>$title)<option value="{{ $id }}" @selected(($hero['image'] ?? null)==$id)>{{ $title }}</option>@endforeach
+                </select>
+            </label>
+            <label>Image alternative text<input class="block w-full text-slate-900" name="hero[alt]" value="{{ $hero['alt'] ?? '' }}"></label>
+            @foreach(['primary'=>'register','secondary'=>'verify.index'] as $button=>$default)
+                <label>{{ ucfirst($button) }} button
+                    <input class="block w-full text-slate-900" name="hero[{{ $button }}]" value="{{ $hero[$button] ?? '' }}" placeholder="Default label">
+                    <select name="hero[{{ $button }}_route]" class="block w-full text-slate-900" aria-label="{{ $button }} destination">
+                        @foreach(\App\Http\Controllers\Admin\SiteLayoutController::LINKS as $routeName)
+                            <option @selected(($hero[$button.'_route'] ?? $default)===$routeName)>{{ $routeName }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endforeach
+            @foreach(['start','end'] as $key)
+                <label>{{ ucfirst($key) }} in Lagos time<input type="datetime-local" class="block w-full text-slate-900" name="hero[{{ $key }}]" value="{{ $hero[$key] ?? '' }}"></label>
+            @endforeach
+        </div>
+    </details>
     <fieldset class="grid gap-3 sm:grid-cols-2">
         <legend class="mb-3 font-bold">Visible sections and display order</legend>
         @foreach(\App\Http\Controllers\Admin\SiteLayoutController::SECTIONS as $id => $label)

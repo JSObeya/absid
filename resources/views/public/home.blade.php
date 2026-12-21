@@ -9,9 +9,14 @@
 @foreach($siteLayout['sections'] as $sectionId)
 @switch($sectionId)
 @case(0)
-{{-- Hero Section --}}
+@php
+    $hero = $siteLayout['hero'] ?? [];
+@endphp
 <section class="relative overflow-hidden bg-[#0F172A] text-white">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+    @if(!empty($hero['image']))
+        <img class="absolute inset-0 h-full w-full object-cover opacity-20" alt="{{ $hero['alt'] }}" src="{{ route('media.file',$hero['image']) }}">
+    @endif
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         <div class="lg:col-span-7 space-y-6">
             <div class="inline-flex items-center gap-2 rounded-full bg-emerald-950/80 border border-emerald-700/60 px-3.5 py-1.5 text-xs font-semibold text-emerald-300">
                 <i data-lucide="sun" class="w-3.5 h-3.5 text-[#FACC15]"></i>
@@ -21,16 +26,18 @@
                 {{ $siteLayout['headline'] ?: $heroHeadline }}
             </h1>
             <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
+                @if(!empty($hero['support'])) {{ $hero['support'] }} @else
                 The <strong class="text-white">Association of Benue Solar Installers and Dealers (ABSID)</strong> unites solar-energy engineers, installers, dealers, technicians, consultants, and industry stakeholders to advance technical safety, competence, and responsible renewable-energy growth.
+                @endif
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-2">
-                <a href="{{ route('register') }}" class="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] hover:bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white shadow-sm transition">
+                <a href="{{ route($hero['primary_route'] ?? 'register') }}" class="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] hover:bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white shadow-sm transition">
                     <i data-lucide="user-plus" class="w-4 h-4"></i>
-                    Become a Member
+                    {{ $hero['primary'] ?? 'Become a Member' }}
                 </a>
-                <a href="{{ route('verify.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 px-6 py-3.5 text-sm font-semibold text-white transition">
+                <a href="{{ route($hero['secondary_route'] ?? 'verify.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 px-6 py-3.5 text-sm font-semibold text-white transition">
                     <i data-lucide="shield-check" class="w-4 h-4 text-[#FACC15]"></i>
-                    Verify a Member
+                    {{ $hero['secondary'] ?? 'Verify a Member' }}
                 </a>
                 <a href="{{ route('membership.info') }}" class="inline-flex items-center gap-1.5 px-4 py-3 text-sm font-semibold text-slate-300 hover:text-[#FACC15] transition">
                     Fees &amp; Procedure <i data-lucide="arrow-right" class="w-4 h-4"></i>

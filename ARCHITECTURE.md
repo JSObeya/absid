@@ -98,3 +98,8 @@ app/
 ```
 
 Optional VPS enhancements (Redis cache/queues, Supervisor workers, Horizon, automated offsite S3 backups, ClamAV malware scanning) are documented separately in `HOSTINGER_DEPLOYMENT.md`.
+
+
+## 03B local development • 2026-12-21
+
+See CMS_ARCHITECTURE.md for content administration, versioned approvals, member collections, scheduling, reporting and protected media. Quill 2.0.3 is bundled locally by Vite and loaded only when formatting is requested.

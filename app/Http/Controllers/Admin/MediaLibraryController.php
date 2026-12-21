@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MediaItem;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\SystemSetting;
 use App\Services\Security\AuditLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ class MediaLibraryController extends Controller
     public function file(Request $request, MediaItem $media)
     {
         abort_unless(($media->is_published && ! $media->archived_at)
-            || ($request->user()?->can('admin.access') && $request->user()->canAny(['cms.manage','cms.media.manage'])), 404);
+            || ($request->user()?->can('admin.access') && $request->user()->canAny(['cms.manage', 'cms.media.manage'])), 404);
         $path = $media->file_path;
         abort_unless(preg_match('~\Agallery/[a-zA-Z0-9_-]+\.(pdf|jpe?g|png|webp)\z~i', $path), 404);
         $disk = Storage::disk('private');
@@ -57,6 +58,10 @@ class MediaLibraryController extends Controller
             $item = MediaItem::lockForUpdate()->findOrFail($media->id);
             abort_if(($item->is_published || $action !== 'edit') && ! $request->user()->can('cms.publish'), 403);
             if (in_array($action, ['delete', 'replace', 'archive'], true)) {
+                foreach (['site_layout_live', 'site_layout_draft'] as $key) {
+                    $layout = SystemSetting::getValue($key, []);
+                    abort_if((int) data_get($layout, 'hero.image') === $item->id, 409, 'Remove the banner reference first.');
+                }
                 foreach ([Page::class, Post::class] as $model) {
                     $used = $model::where('social_image_id', $item->id)->orWhere('body', 'like', '%'.$item->file_path.'%')
                         ->orWhere('body', 'like', '%/media/files/'.$item->id.'%')
@@ -65,7 +70,7 @@ class MediaLibraryController extends Controller
                 }
             }
             if ($action === 'delete') {
-                abort_unless($request->user()->canAny(['cms.manage','cms.media.delete']),403);
+                abort_unless($request->user()->canAny(['cms.manage', 'cms.media.delete']), 403);
                 abort_unless($item->archived_at && ! $item->is_published, 409, 'Archive first.');
                 $item->delete();
             } elseif ($action === 'replace') {
@@ -79,9 +84,9 @@ class MediaLibraryController extends Controller
             } else {
                 $item->update(['is_published' => $action === 'publish', 'archived_at' => $action === 'archive' ? now() : null]);
             }
-            $audit->log('cms.media_'.$action,$item);
+            $audit->log('cms.media_'.$action, $item);
         });
 
-        return back()->with('success','Media library updated.');
+        return back()->with('success', 'Media library updated.');
     }
 }

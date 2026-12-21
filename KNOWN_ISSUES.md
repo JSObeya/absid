@@ -21,3 +21,8 @@
 - **Optional Admin 2FA Enforcement (`REQUIRE_ADMIN_2FA`):** Currently set to `false` on Hostinger per owner instruction so users/admins may log in with passwords alone until ready; all hardened 2FA protections (Audit 03A) immediately protect any enrolled account and become mandatory for admins whenever `REQUIRE_ADMIN_2FA=true` is toggled on.
 - **CSP `'unsafe-inline'`/`'unsafe-eval'`:** Currently retained for Alpine.js/Livewire compatibility; strict nonce-based CSP migration is tracked as a future hardening enhancement.
 - **Hostinger Queue Processing:** With `PortalEventNotification` now implementing `ShouldQueue` (`$afterCommit = true`), ensure Hostinger's `schedule:run` cron job is active so queued database notifications drain reliably every minute.
+
+
+## 03B local development • 2026-12-21
+
+Outstanding items include public legacy file inventory, role granularity, CSP compatibility, approval and reminder policy, rich editor limitations, additional browser coverage and the shared Vite chunk warning. See CMS_03B_SECURITY_REPORT.md.

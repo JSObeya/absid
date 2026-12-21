@@ -70,3 +70,8 @@
 - **`system_settings`**: `id`, `group`, `key` (unique), `value`, `type`, `is_public`, `updated_by`, `timestamps`
 - **`audit_logs`**: `id`, `actor_id` (FK `users` nullable), `actor_name`, `event`, `auditable_type`, `auditable_id`, `old_values_json`, `new_values_json`, `ip_address`, `user_agent`, `created_at` (append-only, no `updated_at`)
 - **Laravel Core Tables**: `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `notifications`, `password_reset_tokens`
+
+
+## 03B local development • 2026-12-21
+
+Migrations 2026_12_21_000001 through 000006 add content_revisions (unique kind/item/version), media metadata and order, technical version and review fields, resource_reviews, resource_bookmarks (unique user/resource), resource_downloads, page_aliases, indexing flags, social image links, announcement priority/category/expiry and eight optional permission records. Existing approved resources start at version 1. No changes to financial or membership tables.

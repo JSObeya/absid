@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ResourceReviewController;
 use App\Models\MediaItem;
 use App\Models\Page;
 use App\Models\ResourceCategory;
+use App\Models\SystemSetting;
 use App\Models\TechnicalResource;
 use App\Models\User;
 use App\Notifications\TechnicalReviewReminder;
@@ -38,6 +39,15 @@ class CmsWorkflowTest extends TestCase
         $this->post($save, ['links' => [1 => ['parent' => 1] + $link]] + $data)->assertSessionHasErrors('links');
         $this->post($save, ['links' => [1 => $link], 'mode' => 'live'] + $data)->assertSessionHasNoErrors();
         $this->get(route('home'))->assertOk()->assertSee('Custom nav')->assertSee('Preview title');
+        $window = ['start' => now('Africa/Lagos')->addHour()->format('Y-m-d\TH:i'),
+            'end' => now('Africa/Lagos')->addHours(2)->format('Y-m-d\TH:i'),
+            'primary' => 'Open directory', 'primary_route' => 'directory.index'];
+        $this->post($save, ['mode' => 'live', 'hero' => $window] + $data)->assertSessionHasNoErrors();
+        $this->get(route('home'))->assertDontSee('Preview title')->assertDontSee('Open directory');
+        $this->travel(65)->minutes();
+        $this->get(route('home'))->assertSee('Preview title')->assertSee('Open directory');
+        $this->travel(60)->minutes();
+        $this->get(route('home'))->assertDontSee('Preview title');
     }
 
     public function test_private_media_and_publication_controls(): void
@@ -141,21 +151,35 @@ class CmsWorkflowTest extends TestCase
     public function test_separate_cms_permissions_do_not_grant_editorial_or_private_access(): void
     {
         $this->seed(ProductionSeeder::class);
-        $user = User::factory()->create(['email_verified_at'=>now()]);
-        $user->givePermissionTo(['admin.access','cms.dashboard.view']);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->givePermissionTo(['admin.access', 'cms.dashboard.view']);
         $this->actingAs($user)->get(route('admin.cms.overview'))->assertOk()->assertDontSee('Create or edit content');
         $this->get(route('admin.cms.index'))->assertForbidden();
         $this->get(route('admin.cms.media.index'))->assertForbidden();
         $this->get(route('admin.cms.layout'))->assertForbidden();
-        $user->givePermissionTo(['cms.media.manage','cms.layout.manage']);
+        $user->givePermissionTo(['cms.media.manage', 'cms.layout.manage']);
         $this->get(route('admin.cms.media.index'))->assertOk();
         $this->get(route('admin.cms.layout'))->assertOk();
-        $this->post(route('admin.cms.layout.save'),['mode'=>'live','visible'=>[0],'order'=>[1]])->assertForbidden();
+        $this->post(route('admin.cms.layout.save'), ['mode' => 'live', 'visible' => [0], 'order' => [1]])->assertForbidden();
         $this->get(route('admin.resources.index'))->assertForbidden();
         $user->givePermissionTo('resources.approve_safety');
         $this->get(route('admin.resources.index'))->assertOk()->assertDontSee('Add Technical Resource');
         $this->post(route('admin.resources.store'))->assertForbidden();
-        $this->post(route('admin.resources.category'),['name'=>'Unauthorized'])->assertForbidden();
+        $this->post(route('admin.resources.category'), ['name' => 'Unauthorized'])->assertForbidden();
+    }
+
+    public function test_technical_policy_requires_both_grants_and_has_no_mandatory_interval(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        $user = User::factory()->create(['email_verified_at' => now()])->assignRole('training_officer');
+        $route = route('admin.resources.policy');
+        $this->actingAs($user)->post($route)->assertForbidden();
+        $user->givePermissionTo('settings.manage');
+        $this->get(route('admin.resources.index'))->assertOk()->assertSee('Review checklist and reminder settings');
+        $this->post($route, ['lead' => 1, 'checklist' => "First\nFirst"])->assertSessionHasErrors('checks.0');
+        $this->post($route, ['lead' => 1, 'checklist' => "First\nSecond"])->assertSessionHasNoErrors();
+        $this->assertSame(['First', 'Second'], SystemSetting::getValue('review_checklist'));
+        $this->assertSame([], SystemSetting::getValue('review_intervals'));
     }
 
     public function test_overview_permissions_and_page_integrity(): void

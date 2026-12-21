@@ -44,3 +44,8 @@ erDiagram
     RESOURCE_CATEGORIES ||--o{ TECHNICAL_RESOURCES : "groups"
     PARTNERS ||--o{ PARTNERSHIP_ACTIVITIES : "logs"
 ```
+
+
+## 03B local development • 2026-12-21
+
+Page and Post each reference an optional MediaItem via social_image_id. Page has many page_aliases. TechnicalResource has many resource_reviews, resource_bookmarks and resource_downloads. User owns bookmarks and can be assigned to technical resources. Content revisions use a kind/item pair enforced in application code. Resource event rows restrict deletion of referenced resources.

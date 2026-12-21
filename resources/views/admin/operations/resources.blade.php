@@ -47,8 +47,46 @@
         <form method="post" action="{{ route('admin.resources.category') }}" class="mb-4 flex flex-wrap gap-3">
             @csrf <input class="rounded text-slate-900" required name="name" placeholder="New category"><button>Add category</button>
         </form>
+        <details class="my-4">
+            <summary class="cursor-pointer">Manage categories</summary>
+            @foreach($categories as $category)
+                <form method="post" action="{{ route('admin.resources.category.update',$category) }}" class="my-3 grid gap-2 text-slate-900">
+                    @csrf
+                    <input name="name" value="{{ $category->name }}" required aria-label="Category name">
+                    <input name="sort_order" type="number" value="{{ $category->sort_order }}" min="0" required aria-label="Category order">
+                    <textarea name="description" aria-label="Category description">{{ $category->description }}</textarea>
+                    <button class="bg-[#14532D] p-2 text-white">Update category</button>
+                </form>
+            @endforeach
+        </details>
         @endcanany
+        @if(auth()->user()->can('settings.manage') && auth()->user()->can('resources.approve_safety'))
+            <details class="my-4">
+                <summary class="cursor-pointer">Review checklist and reminder settings</summary>
+                <form action="{{ route('admin.resources.policy') }}" method="post" class="grid gap-3">
+                    @csrf
+                    <label>One review check per line
+                        <textarea rows="6" required name="checklist" class="block w-full text-slate-900">{{ implode("\n",\App\Models\SystemSetting::getValue('review_checklist',\App\Http\Controllers\Admin\ResourceReviewController::CHECKS)) }}</textarea>
+                    </label>
+                    <label>Reminder lead days <input type="number" min="0" max="365" name="lead" class="text-slate-900" required value="{{ \App\Models\SystemSetting::getValue('review_lead_days',0) }}"></label>
+                    <p>Use only approved review intervals in days. Leave blank for a reviewer-selected date. Changes affect future approvals.</p>
+                    @foreach($categories as $category)
+                        <label>{{ $category->name }} <input type="number" min="1" max="3650" name="intervals[{{ $category->id }}]" class="text-slate-900" value="{{ \App\Models\SystemSetting::getValue('review_intervals',[])[$category->id] ?? '' }}"></label>
+                    @endforeach
+                    <button>Save review settings</button>
+                </form>
+            </details>
+        @endif
         <form class="flex flex-wrap gap-2">
+            <label><input type="checkbox" value="1" name="assigned" @checked(request('assigned'))> Assigned to me</label>
+            <label><input type="checkbox" value="1" name="overdue" @checked(request('overdue'))> Overdue</label>
+            <input name="author" class="rounded text-slate-900" value="{{ request('author') }}" placeholder="Author">
+            @foreach(['resource_type'=>\App\Models\TechnicalResource::TYPES,'access_level'=>['public','members_only']] as $field=>$options)
+                <select name="{{ $field }}" class="rounded text-slate-900" aria-label="{{ $field }}">
+                    <option value="">Any {{ str_replace('_',' ',$field) }}</option>
+                    @foreach($options as $option)<option @selected(request($field)===$option)>{{ $option }}</option>@endforeach
+                </select>
+            @endforeach
             <input class="rounded text-slate-900" name="q" value="{{ request('q') }}" placeholder="Find title">
             <select class="rounded text-slate-900" name="resource_category_id"><option value="">Every category</option>
                 @foreach($categories as $category)<option value="{{ $category->id }}" @selected(request('resource_category_id')==$category->id)>{{ $category->name }}</option>@endforeach

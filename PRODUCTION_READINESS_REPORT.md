@@ -35,3 +35,8 @@ Public production intake is **conditionally gated** solely on the Association co
 6. **Visual UAT Sign-Off:** Complete manual desktop/tablet/mobile walkthrough (or enable Chrome remote debugging for automated screenshot archival) before pushing the Audit 02 gap-closure release (`v1.1.0`) to production.
 
 > **Deployment Hold:** Per Audit Prompt 03A instructions, release `v1.2.0` has **not** been pushed or deployed to Hostinger production yet pending your explicit authorization.
+
+
+## 03B local development • 2026-12-21
+
+The local 03B branch is incomplete and has no production approval. Apply the release gate in CMS_03B_REMAINING_REQUIREMENTS.md. In particular rehearse migrations, old file placement, role mappings, queue delivery and rollback before any authorized rollout.

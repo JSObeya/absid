@@ -46,3 +46,8 @@
 
 ### Added
 - Initial complete 10-phase implementation of the ABSID Website and Membership Management System (`absid-membership-portal`), initial Hostinger deployment (`https://absid.org`), and automated push/pull/deploy workflow (`scripts/push-and-deploy.ps1`, `scripts/pull.ps1`, `scripts/deploy.sh`).
+
+
+## 03B local development • 2026-12-21
+
+Independent 03A corrections cover sandbox gating, provider and reference checks, registration sequence locking and protected PDFs. Local CMS changes include overview, Quill, history, scheduling, layout drafts, media controls, technical decision records, bookmarks, announcement audiences, metadata and filtered reports. No deployment.

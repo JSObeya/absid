@@ -62,3 +62,8 @@ Navigate to **Admin → System Settings** to configure:
 - **Welfare Management:** Confidential module. Welfare Officer reviews/approves cases; Finance Officer separately authorizes disbursement.
 - **CMS & News:** Create drafts, schedule, approve, and publish website pages, news/announcements, FAQs, and media gallery items.
 - **Reports & Audit Logs:** Filter analytics by date range and category, export CSV/PDF reports, and inspect immutable audit logs.
+
+
+## 03B local development • 2026-12-21
+
+Start at CMS, News & Enquiries → Content overview. See CMS_USER_GUIDE.md and TECHNICAL_REVIEW_WORKFLOW.md for release controls and CMS_03B_REMAINING_REQUIREMENTS.md for limitations.

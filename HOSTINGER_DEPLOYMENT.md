@@ -156,3 +156,8 @@ If ABSID later migrates to a Hostinger KVM VPS:
 - **Document Root:** Point Nginx/Apache directly to `/var/www/absid/public` without needing the `public_html` bridge.
 - **ClamAV (`clamdscan`)** hook inside `PrivateFileService` for automated malware scanning on uploads.
 - **Automated Offsite Backups** to S3-compatible object storage (e.g., Backblaze B2 / Cloudflare R2).
+
+
+## 03B local development • 2026-12-21
+
+For a separately authorized release, back up database and private storage first. Rehearse all six additive migrations before serving writes. Build via npm ci and npm run build locally. Sync the complete manifest and dynamic editor chunks. Keep private files outside the document root. Use the existing once-per-minute php artisan schedule:run cron and database queue. Confirm php artisan schedule:list includes cms-publish-due and technical-review-reminders. Never rerun role synchronization on production to install the optional permissions. No production changes have been executed.

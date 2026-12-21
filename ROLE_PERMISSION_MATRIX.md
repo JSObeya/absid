@@ -61,3 +61,9 @@
 
 ### Two-Factor Authentication Policy
 - All accounts holding `admin.access` (privileged roles) are subject to mandatory TOTP 2FA enrollment/challenge enforcement (configurable via `REQUIRE_ADMIN_2FA`, enabled in production).
+
+
+## 03B local development • 2026-12-21
+
+Existing admin.access and account middleware remain mandatory. cms.manage retains combined access. Optional cms.dashboard.view grants counts only, cms.layout.manage grants layout editing, cms.media.manage grants library access, and cms.revisions.view grants history via its route. cms.publish remains necessary to release, restore or change SEO. For restricted users restoration, SEO and deletion also require cms.revisions.restore, cms.seo.manage and cms.media.delete respectively. resources.manage_categories adds category creation. resources.approve_safety allows technical review independently of authoring. Migration 000006 adds permission names only and does not synchronize existing roles.
+Technical checklist and reminder configuration requires both settings.manage and resources.approve_safety. The approval permission alone can open the review library, but does not authorize resource authoring or category changes.

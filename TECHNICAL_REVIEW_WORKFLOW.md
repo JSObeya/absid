@@ -1,0 +1,7 @@
+# Technical review
+
+The resource manager assigns an active user with resources.approve_safety. The assigned reviewer opens the review screen, reads the current version, verifies sources and inspects any attachment. Record comments for rejection or corrections. The author updates and resubmits. The reviewer must tick the entire current checklist to approve. Approval authorizes release immediately unless a later Lagos time is supplied. Old version requests are rejected.
+
+Reviewers may set the next review date explicitly. No official intervals are assumed. The daily scheduler uses review_lead_days (default 0) and review_checklist can hold a JSON list of labels in system_settings. Officers with both settings.manage and resources.approve_safety can edit these values in Review checklist and reminder settings. Configure approved category intervals in days or leave them blank. An explicit next review date overrides the category interval. An interval never changes a past approval. The checklist assists review and does not certify a publication. The portal queues database reminders at the review threshold and once overdue. Overdue visibility is unchanged pending an official decision. Use Withdraw or Supersede when appropriate.
+
+Existing approved material starts at version 1. Verify the legacy inventory, assigned personnel, rights and policy before launch. The software does not establish professional qualifications.

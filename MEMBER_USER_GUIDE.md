@@ -38,3 +38,8 @@
 ## 4. Public Membership Verification
 
 Anyone can verify an active ABSID member at `https://absid.org/verify` using their **Registration Number**, **Verification Token**, or by scanning the **QR Code** on their certificate or ID card. Only approved public verification status is displayed; private contact and identity records remain strictly confidential.
+
+
+## 03B local development • 2026-12-21
+
+Active members can open Technical Resources, save a released resource, remove bookmarks and browse previously downloaded material. Restricted items are filtered again on access. A download does not award training credit.

@@ -141,11 +141,16 @@ class OperationsAdminController extends Controller
     // --- TECHNICAL RESOURCES ---
     public function resourcesIndex(Request $request): View
     {
-        abort_unless($request->user()->canAny(['resources.manage','resources.approve_safety','resources.manage_categories']), 403);
+        abort_unless($request->user()->canAny(['resources.manage', 'resources.approve_safety', 'resources.manage_categories']), 403);
 
         return view('admin.operations.resources', [
             'resources' => TechnicalResource::with('category')
                 ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.$request->string('q').'%'))
+                ->when($request->boolean('assigned'), fn ($q) => $q->where('assigned_to', $request->user()->id))
+                ->when($request->boolean('overdue'), fn ($q) => $q->released()->where('next_review', '<', now('Africa/Lagos')->toDateString()))
+                ->when($request->filled('access_level'), fn ($q) => $q->where('access_level', $request->string('access_level')->toString()))
+                ->when($request->filled('resource_type'), fn ($q) => $q->where('resource_type', $request->string('resource_type')->toString()))
+                ->when($request->filled('author'), fn ($q) => $q->where('author_name', 'like', '%'.$request->string('author').'%'))
                 ->when($request->filled('review_status'), fn ($q) => $q->where('review_status', $request->string('review_status')->toString()))
                 ->when($request->filled('resource_category_id'), fn ($q) => $q->where('resource_category_id', $request->integer('resource_category_id')))
                 ->latest()->paginate(15)->withQueryString(),
@@ -536,7 +541,7 @@ class OperationsAdminController extends Controller
 
     public function storeMedia(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->canAny(['cms.manage','cms.media.manage']), 403);
+        abort_unless($request->user()->canAny(['cms.manage', 'cms.media.manage']), 403);
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:180'],

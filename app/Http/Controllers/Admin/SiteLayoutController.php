@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\PublicSite\PublicSiteController;
+use App\Models\MediaItem;
 use App\Models\SystemSetting;
 use App\Services\Security\AuditLogService;
 use Illuminate\Http\Request;
@@ -17,15 +18,24 @@ class SiteLayoutController extends Controller
 
     public static function layout(bool $draft = false): array
     {
-        $base = ['sections' => array_keys(self::SECTIONS), 'menus' => [], 'headline' => null];
+        $base = ['sections' => array_keys(self::SECTIONS), 'menus' => [], 'headline' => null, 'hero' => []];
         $live = SystemSetting::getValue('site_layout_live', []) + $base;
+
+        if (! $draft) {
+            $now = now('Africa/Lagos')->format('Y-m-d\TH:i');
+            $hero = $live['hero'];
+            if ((! empty($hero['start']) && $hero['start'] > $now) || (! empty($hero['end']) && $hero['end'] <= $now)) {
+                $live['hero'] = [];
+                $live['headline'] = null;
+            }
+        }
 
         return $draft ? SystemSetting::getValue('site_layout_draft', []) + $live : $live;
     }
 
     public function edit()
     {
-        return view('admin.operations.layout', ['layout' => self::layout(true)]);
+        return view('admin.operations.layout', ['layout' => self::layout(true), 'images' => MediaItem::where('is_published', true)->whereNull('archived_at')->where('mime', 'like', 'image/%')->pluck('title', 'id')]);
     }
 
     public function preview(PublicSiteController $site)
@@ -39,6 +49,16 @@ class SiteLayoutController extends Controller
         $data = $request->validate([
             'mode' => 'required|in:draft,live',
             'headline' => 'nullable|string|max:160',
+            'hero' => 'array:start,end,support,image,alt,primary,secondary,primary_route,secondary_route',
+            'hero.start' => 'nullable|date_format:Y-m-d\TH:i',
+            'hero.end' => 'nullable|date_format:Y-m-d\TH:i',
+            'hero.support' => 'nullable|string|max:500',
+            'hero.image' => 'nullable|integer',
+            'hero.alt' => 'required_with:hero.image|nullable|string|max:255',
+            'hero.primary' => 'nullable|string|max:40',
+            'hero.secondary' => 'nullable|string|max:40',
+            'hero.primary_route' => 'nullable|in:'.implode(',', self::LINKS),
+            'hero.secondary_route' => 'nullable|in:'.implode(',', self::LINKS),
             'order' => 'required|array:0,1,2,3,4,5,6,7,8',
             'order.*' => 'integer|min:0|max:99',
             'visible' => 'required|array|min:1',
@@ -76,7 +96,18 @@ class SiteLayoutController extends Controller
             $menus[$index] = $row;
         }
         uasort($menus, fn ($a, $b) => $a['order'] <=> $b['order']);
-        $layout = ['sections' => array_keys($order), 'menus' => $menus, 'headline' => $data['headline'] ?? null];
+        $hero = $data['hero'] ?? [];
+        if (! empty($hero['start']) && ! empty($hero['end']) && $hero['end'] <= $hero['start']) {
+            throw ValidationException::withMessages(['hero.end' => 'The end must be after the start.']);
+        }
+        if (! empty($hero['image'])) {
+            MediaItem::where('is_published', true)->whereNull('archived_at')
+                ->where('mime', 'like', 'image/%')->findOrFail($hero['image']);
+        }
+        if (! $order) {
+            throw ValidationException::withMessages(['order' => 'Choose a position for each visible section.']);
+        }
+        $layout = ['hero' => $hero, 'sections' => array_keys($order), 'menus' => $menus, 'headline' => $data['headline'] ?? null];
         $setting = SystemSetting::setValue('site_layout_'.$data['mode'], $layout, 'cms', 'json', false, $request->user()->id);
         if ($live) {
             SystemSetting::setValue('site_layout_draft', $layout, 'cms', 'json', false, $request->user()->id);

@@ -25,9 +25,38 @@ class ResourceReviewController extends Controller
         return SystemSetting::getValue('review_checklist', self::CHECKS);
     }
 
+    public function policy(Request $request, AuditLogService $audit)
+    {
+        $actor = $request->user();
+        abort_unless($actor->can('settings.manage') && $actor->can('resources.approve_safety'), 403);
+        $request->validate(['checklist' => 'required|string|max:4000', 'lead' => 'required|integer|min:0|max:365',
+            'intervals' => 'array', 'intervals.*' => 'nullable|integer|min:1|max:3650']);
+        $rows = array_values(array_filter(array_map('trim', preg_split('/\R/', $request->input('checklist')))));
+        $data = validator(['checks' => $rows], ['checks' => 'required|array|min:1|max:30', 'checks.*' => 'required|string|max:160|distinct'])->validate();
+        $intervals = array_intersect_key(array_filter($request->input('intervals', [])), array_flip(ResourceCategory::pluck('id')->all()));
+        DB::transaction(function () use ($actor, $data, $intervals, $request, $audit) {
+            $setting = SystemSetting::setValue('review_checklist', $data['checks'], 'technical', 'json', false, $actor->id);
+            SystemSetting::setValue('review_lead_days', $request->integer('lead'), 'technical', 'integer', false, $actor->id);
+            SystemSetting::setValue('review_intervals', $intervals, 'technical', 'json', false, $actor->id);
+            $audit->log('resource.review_configuration', $setting, null, ['checks' => $data['checks'], 'intervals' => $intervals, 'lead' => $request->integer('lead')]);
+        });
+
+        return back()->with('success', 'Review settings updated for future decisions.');
+    }
+
+    public function updateCategory(Request $request, ResourceCategory $category, AuditLogService $audit)
+    {
+        abort_unless($request->user()->canAny(['resources.manage', 'resources.manage_categories']), 403);
+        $data = $request->validate(['name' => 'required|string|max:120', 'sort_order' => 'required|integer|between:0,65535', 'description' => 'nullable|string|max:1000']);
+        $category->update($data);
+        $audit->log('resource.category_updated', $category);
+
+        return back()->with('success', 'Category updated. Existing links are preserved.');
+    }
+
     public function category(Request $request, AuditLogService $audit)
     {
-        abort_unless($request->user()->canAny(['resources.manage','resources.manage_categories']), 403);
+        abort_unless($request->user()->canAny(['resources.manage', 'resources.manage_categories']), 403);
         $request->merge(['slug' => Str::slug($request->string('name'))]);
         $data = $request->validate(['name' => 'required|string|max:100', 'slug' => 'required|max:100|unique:resource_categories,slug']);
         $category = ResourceCategory::create($data);
@@ -75,7 +104,8 @@ class ResourceReviewController extends Controller
                     $item->approved_version = $item->version;
                     $item->published_at = $request->filled('release')
                         ? Carbon::parse($request->input('release'), 'Africa/Lagos')->utc() : now();
-                    $item->next_review = $request->input('next_review');
+                    $interval = SystemSetting::getValue('review_intervals', [])[$item->resource_category_id] ?? null;
+                    $item->next_review = $request->input('next_review') ?: ($interval ? now('Africa/Lagos')->addDays((int) $interval)->toDateString() : null);
                     $item->reminded_at = null;
                 } else {
                     $request->validate(['comment' => 'required|string|max:2000']);
