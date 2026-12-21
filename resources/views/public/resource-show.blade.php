@@ -49,6 +49,7 @@
         <div class="mt-6 prose-absid">
             {!! app(\App\Services\Security\HtmlSanitizerService::class)->sanitize($resource->body ?: '<p>'.e($resource->summary).'</p>') !!}
         </div>
+        @include('public.supporting-files',['document'=>$resource])
     </article>
 </div>
 @endsection

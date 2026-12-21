@@ -146,7 +146,17 @@ class CmsWorkflowTest extends TestCase
         app(ReviewReminderService::class)->send();
         app(ReviewReminderService::class)->send();
         Notification::assertSentToTimes($reviewer, TechnicalReviewReminder::class, 1);
-        $item->fresh()->update(['body' => 'Changed']);
+        Storage::fake('private');
+        $pdf=UploadedFile::fake()->createWithContent('support.pdf',"%PDF-1.4\n%%EOF");
+        $this->actingAs($officer)->post($op('edit'),$data+['version'=>2,'documents'=>[$pdf],'body'=>'Fixture text','tags'=>'fixture'])->assertSessionHasNoErrors();
+        $item->refresh();
+        $this->assertSame(3,$item->version);
+        $this->assertCount(1,$item->attachments);
+        $support=route('resources.download',[$item->slug,'support'=>0,'version'=>3]);
+        $this->get($support)->assertDownload('support.pdf');
+        $this->get(route('admin.resources.review',$item))->assertOk()->assertSee('Compare version');
+        auth()->logout();
+        $this->get($support)->assertForbidden();
         $this->assertFalse($item->fresh()->isPublished());
         auth()->logout();
         $this->get(route('resources.index', ['q' => 'Fixture item']))->assertDontSee(route('resources.show', $item->slug));

@@ -91,6 +91,7 @@ class ResourceReviewController extends Controller
         DB::transaction(function () use ($request, $actor, $op, $review, $resource, $audit) {
             $item = TechnicalResource::lockForUpdate()->findOrFail($resource->id);
             abort_if($item->version !== $request->integer('version'), 409, 'Reload the current version.');
+            abort_if($item->successor_id,409,'Superseded versions are read-only.');
             $before = $item->getAttributes();
             $checks = [];
             if ($review) {
@@ -121,9 +122,22 @@ class ResourceReviewController extends Controller
                     'external_url' => 'nullable|url:http,https|max:500', 'access_level' => 'required|in:public,members_only',
                     'resource_category_id' => 'required|exists:resource_categories,id', 'resource_type' => 'required|in:'.implode(',', TechnicalResource::TYPES),
                     'publisher' => 'nullable|string|max:255', 'equipment' => 'nullable|string|max:255',
+                    'tags'=>'nullable|string|max:500',
+                    'documents'=>'nullable|array|max:5',
+                    'documents.*'=>'required|file|mimes:pdf|extensions:pdf|max:10240',
                     'resource_file' => 'nullable|file|mimes:pdf|extensions:pdf|max:10240',
                 ]);
-                unset($fields['resource_file']);
+                unset($fields['resource_file'],$fields['documents']);
+                if ($request->hasFile('documents') || $request->boolean('clear_documents')) {
+                    $documents=[];
+                    foreach ($request->file('documents',[]) as $file) {
+                        $documents[]=[
+                            'path'=>app(PrivateFileService::class)->store($file,'technical-resources',['application/pdf'],10240)['path'],
+                            'label'=>Str::limit(Str::slug(pathinfo($file->getClientOriginalName(),PATHINFO_FILENAME)),100,'') ?: 'document',
+                        ];
+                    }
+                    $item->attachments=$documents;
+                }
                 $fields['body'] = app(HtmlSanitizerService::class)->sanitize($fields['body'] ?? '');
                 $item->fill($fields);
                 if ($request->boolean('is_safety_critical')) {
@@ -137,6 +151,11 @@ class ResourceReviewController extends Controller
                 $item->assigned_to = User::permission('resources.approve_safety')->where('is_active', true)->findOrFail($request->integer('reviewer'))->id;
                 $item->review_status = 'pending_review';
             } elseif (in_array($op, ['archive', 'withdraw', 'supersede'], true)) {
+                if ($op==='supersede') {
+                    $target=TechnicalResource::released()->whereKeyNot($item->id)->where('access_level',$item->access_level)
+                        ->lockForUpdate()->findOrFail($request->integer('successor'));
+                    $item->successor_id=$target->id;
+                }
                 $item->review_status = ['archive' => 'archived', 'withdraw' => 'draft', 'supersede' => 'superseded'][$op];
                 $item->published_at = $item->approved_version = null;
             } else {

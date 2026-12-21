@@ -78,6 +78,12 @@
             </details>
         @endif
         <form class="flex flex-wrap gap-2">
+            <a class="underline" href="{{ route('admin.resources.index',['assigned'=>1,'review_status'=>'pending_review']) }}">My pending technical reviews</a>
+            <label>Published since <input type="date" name="published_from" class="text-slate-900" value="{{ request('published_from') }}"></label>
+            <label>Review by <input type="date" name="review_by" class="text-slate-900" value="{{ request('review_by') }}"></label>
+            <select aria-label="Publication" name="release" class="text-slate-900"><option value="">Any publication state</option>
+            @foreach(['live','scheduled','unpublished'] as $state)<option @selected(request('release')===$state)>{{ $state }}</option>@endforeach
+            </select>
             <label><input type="checkbox" value="1" name="assigned" @checked(request('assigned'))> Assigned to me</label>
             <label><input type="checkbox" value="1" name="overdue" @checked(request('overdue'))> Overdue</label>
             <input name="author" class="rounded text-slate-900" value="{{ request('author') }}" placeholder="Author">

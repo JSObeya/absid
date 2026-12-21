@@ -275,9 +275,11 @@ class PublicSiteController extends Controller
     {
         $isMember = $request->user()?->isActiveMember() ?? false;
 
-        $request->validate(['q' => 'nullable|string|max:180', 'category' => 'nullable|string|max:120', 'collection' => 'nullable|in:saved,downloads,safety']);
+        $request->validate(['q' => 'nullable|string|max:180', 'category' => 'nullable|string|max:120', 'type'=>'nullable|in:'.implode(',',TechnicalResource::TYPES),'from'=>'nullable|date_format:Y-m-d','collection' => 'nullable|in:saved,downloads,safety']);
         $collection = $request->query('collection');
         $resources = TechnicalResource::with('category')
+            ->when($request->filled('type'),fn ($q)=>$q->where('resource_type',$request->query('type')))
+            ->when($request->filled('from'),fn ($q)=>$q->where('published_at','>=',$request->date('from','Y-m-d','Africa/Lagos')->startOfDay()->utc()))
             ->when($collection === 'safety', fn ($q) => $q->where('is_safety_critical', true))
             ->when($isMember && in_array($collection, ['saved', 'downloads'], true), function ($query) use ($collection, $request) {
                 $table = $collection === 'saved' ? 'resource_bookmarks' : 'resource_downloads';
@@ -286,7 +288,7 @@ class PublicSiteController extends Controller
             ->released()
             ->when(! $isMember, fn ($q) => $q->where('access_level', 'public'))
             ->when($request->query('category'), fn ($q, $slug) => $q->whereHas('category', fn ($cq) => $cq->where('slug', $slug)))
-            ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$s}%")->orWhere('summary', 'like', "%{$s}%")))
+            ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$s}%")->orWhere('summary', 'like', "%{$s}%")->orWhere('tags','like',"%{$s}%")->orWhere('author_name','like',"%{$s}%")->orWhere('equipment','like',"%{$s}%")))
             ->latest('published_at')
             ->paginate(12)
             ->withQueryString();
@@ -330,6 +332,14 @@ class PublicSiteController extends Controller
             abort(403, 'This technical resource download is restricted to active registered ABSID members.');
         }
 
+        $label=null;
+        if ($request->has('support')) {
+            $request->validate(['support'=>'required|integer|between:0,4','version'=>'required|integer']);
+            abort_unless($request->integer('version')===$resource->version,404);
+            $attachment=$resource->attachments[$request->integer('support')] ?? abort(404);
+            $resource->file_path=$attachment['path'];
+            $label=$attachment['label'];
+        }
         if (empty($resource->file_path)) {
             abort(404, 'No downloadable document is attached to this technical resource.');
         }
@@ -340,7 +350,7 @@ class PublicSiteController extends Controller
             abort(404);
         }
 
-        $safeName = (Str::slug($resource->title) ?: 'absid-technical-resource').'.pdf';
+        $safeName = (Str::slug($label ?? $resource->title) ?: 'absid-technical-resource').'.pdf';
         $headers = [
             'Content-Type' => 'application/pdf',
             'X-Content-Type-Options' => 'nosniff',

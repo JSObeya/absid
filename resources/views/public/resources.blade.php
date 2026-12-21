@@ -34,6 +34,10 @@
         <form method="GET" action="{{ route('resources.index') }}" class="flex gap-2">
             @if(request('category'))<input type="hidden" name="category" value="{{ request('category') }}">@endif
             @if(request('collection'))<input type="hidden" name="collection" value="{{ request('collection') }}">@endif
+            <label>Since <input name="from" type="date" value="{{ request('from') }}"></label>
+            <select aria-label="Type" name="type"><option value="">All types</option>
+                @foreach(\App\Models\TechnicalResource::TYPES as $type)<option value="{{ $type }}" @selected(request('type')===$type)>{{ ucfirst(str_replace('_',' ',$type)) }}</option>@endforeach
+            </select>
             <input type="text" name="q" aria-label="Search technical guides" value="{{ request('q') }}" placeholder="Search technical guides..." class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm">
             <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2.5 text-sm">Search</button>
         </form>

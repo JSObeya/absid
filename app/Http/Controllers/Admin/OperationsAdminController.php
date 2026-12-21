@@ -143,9 +143,15 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->canAny(['resources.manage', 'resources.approve_safety', 'resources.manage_categories']), 403);
 
+        $request->validate(['published_from'=>'nullable|date_format:Y-m-d','review_by'=>'nullable|date_format:Y-m-d','release'=>'nullable|in:live,scheduled,unpublished']);
         return view('admin.operations.resources', [
             'resources' => TechnicalResource::with('category')
                 ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.$request->string('q').'%'))
+                ->when($request->filled('published_from'),fn ($q)=>$q->where('published_at','>=',$request->date('published_from','Y-m-d','Africa/Lagos')->startOfDay()->utc()))
+                ->when($request->filled('review_by'),fn ($q)=>$q->where('next_review','<=',$request->input('review_by')))
+                ->when($request->input('release')==='live',fn ($q)=>$q->released())
+                ->when($request->input('release')==='scheduled',fn ($q)=>$q->where('published_at','>',now()))
+                ->when($request->input('release')==='unpublished',fn ($q)=>$q->whereNull('published_at'))
                 ->when($request->boolean('assigned'), fn ($q) => $q->where('assigned_to', $request->user()->id))
                 ->when($request->boolean('overdue'), fn ($q) => $q->released()->where('next_review', '<', now('Africa/Lagos')->toDateString()))
                 ->when($request->filled('access_level'), fn ($q) => $q->where('access_level', $request->string('access_level')->toString()))
@@ -175,7 +181,7 @@ class OperationsAdminController extends Controller
             'source_attribution' => ['nullable', 'string', 'max:200'],
             'author_name' => ['nullable', 'string', 'max:150'],
             'is_safety_critical' => ['nullable', 'boolean'],
-            'resource_file' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+            'resource_file' => ['nullable', 'file', 'mimes:pdf','extensions:pdf', 'max:10240'],
         ]);
 
         $safetyCritical = $request->boolean('is_safety_critical');

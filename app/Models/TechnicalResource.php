@@ -10,7 +10,7 @@ class TechnicalResource extends Model
     public const TYPES = ['article', 'pdf', 'link', 'video', 'training_handout', 'checklist', 'maintenance', 'case_study', 'troubleshooting', 'diagram', 'tool', 'regulatory', 'manufacturer'];
 
     protected $fillable = [
-        'assigned_to', 'publisher', 'equipment', 'next_review', 'reminded_at', 'approved_version',
+        'attachments', 'tags', 'assigned_to', 'publisher', 'equipment', 'next_review', 'reminded_at', 'approved_version',
         'resource_category_id', 'title', 'slug', 'resource_type', 'summary', 'body',
         'file_path', 'external_url', 'access_level', 'source_attribution',
         'author_name', 'is_safety_critical', 'review_status',
@@ -20,7 +20,7 @@ class TechnicalResource extends Model
     protected function casts(): array
     {
         return [
-            'is_safety_critical' => 'boolean',
+            'attachments'=>'array', 'is_safety_critical' => 'boolean',
             'reviewed_at' => 'datetime',
             'published_at' => 'datetime',
         ];
@@ -44,7 +44,7 @@ class TechnicalResource extends Model
             }
         });
         static::updating(function (self $item) {
-            if ($item->isDirty(['title', 'summary', 'body', 'file_path', 'external_url', 'access_level', 'is_safety_critical',
+            if ($item->isDirty(['attachments','tags','title', 'summary', 'body', 'file_path', 'external_url', 'access_level', 'is_safety_critical',
                 'source_attribution', 'author_name', 'resource_category_id', 'resource_type', 'publisher', 'equipment'])) {
                 $item->version++;
                 $item->review_status = 'draft';

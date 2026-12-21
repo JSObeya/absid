@@ -27,3 +27,4 @@ Added assigned review, pending queue, bulk withdrawal, expiry, two templates, ar
 
 Homepage and navigation pass. Added independent feeds, introductions, gallery, safety, contact and application sections, three priority campaigns, published page links and audience-specific mobile, member and quick menus. CmsWorkflowTest passed 10 tests and 142 assertions. Browser review remains open.
 Media pass. Album listings and covers, photo batches, clearance on publication, private GD variants and reference checks. 13 focused tests passed with 194 assertions. Album visibility controls listings only. Local storage/app/public held only .gitignore. Remote inventory and retention remain open.
+Knowledge pass. Added version-bound PDF sets, tags, same-access successors, change comparison and publication filters. CmsWorkflowTest passed 10 tests and 153 assertions including staff PDF inspection and guest denial after changing approved material.
