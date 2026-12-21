@@ -23,6 +23,57 @@ class CmsWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_profile_approval_archive_and_editor_image_boundaries(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        $editor=User::factory()->create(['email_verified_at'=>now()])->assignRole('public_relations_officer');
+        $officer=User::factory()->create();
+        $appointment=\App\Models\ExecutiveAppointment::create(['user_id'=>$officer->id,'title'=>'Test office',
+            'appointed_at'=>today(),'notes'=>'Private appointment notes','can_endorse'=>false]);
+        $this->actingAs($editor)->get(route('about'))->assertDontSee($officer->name);
+        $this->post(route('admin.cms.profile',$appointment),['public_bio'=>'Approved fixture','approved'=>1,'can_endorse'=>1])->assertRedirect();
+        $this->assertFalse($appointment->fresh()->can_endorse);
+        $this->get(route('about'))->assertSee('Approved fixture')->assertDontSee('Private appointment notes')->assertDontSee($officer->email);
+        $appointment->update(['ended_at'=>today()->subDay()]);
+        $this->get(route('about'))->assertDontSee('Approved fixture');
+        $faq=\App\Models\Faq::create(['question'=>'Sample','answer'=>'Example','category'=>'membership','sort_order'=>100]);
+        $answer='<table><tbody><tr><td>Safe</td></tr></tbody></table><img src="/media/files/42" alt="Example" onerror="bad"><img src="https://example.invalid/a" alt="External">';
+        $this->post(route('admin.cms.faqs.update',$faq),['answer'=>$answer,'category'=>'membership','question'=>'Edited'])->assertRedirect();
+        $this->assertStringContainsString('alt="Example"',$faq->fresh()->answer);
+        $this->assertStringNotContainsString('onerror',$faq->fresh()->answer);
+        $this->assertStringNotContainsString('External',$faq->fresh()->answer);
+        $this->assertStringContainsString('<td>Safe</td>',$faq->fresh()->answer);
+        $this->post(route('admin.cms.change',['faqs',$faq,'archive']))->assertRedirect();
+        $this->post(route('admin.cms.faqs.toggle',$faq))->assertStatus(409);
+        $this->post(route('admin.cms.change',['faqs',$faq,'reopen']))->assertRedirect();
+        $this->assertFalse($faq->fresh()->is_published);
+    }
+
+    public function test_rejected_technical_content_and_referenced_photo_cannot_be_released_or_removed(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        Storage::fake('private');
+        $user=User::factory()->create(['email_verified_at'=>now()])->assignRole('public_relations_officer');
+        $reviewer=User::factory()->create(['email_verified_at'=>now()])->assignRole('training_officer');
+        $this->actingAs($user)->post(route('admin.cms.media.store'),['title'=>'Cover','alt_text'=>'Fixture',
+            'image'=>UploadedFile::fake()->image('example.jpg'),'additional'=>[UploadedFile::fake()->image('next.png')],
+            'is_published'=>1,'clearance'=>'Synthetic'])->assertSessionHasNoErrors();
+        $photo=MediaItem::whereTitle('Cover')->where('is_published',true)->firstOrFail();
+        $this->assertSame(2,MediaItem::whereTitle('Cover')->count());
+        $this->post(route('admin.cms.pages.store'),['title'=>'Reference','status'=>'published','body'=>'<img src="/media/files/'.$photo->id.'" alt="Fixture">'])->assertRedirect();
+        $this->post(route('admin.cms.media.change',$photo),['operation'=>'archive'])->assertStatus(409);
+        $category=ResourceCategory::create(['name'=>'Testing','slug'=>'testing']);
+        $this->post(route('admin.resources.store'),['title'=>'Test publication','resource_category_id'=>$category->id,
+            'resource_type'=>'article','access_level'=>'public','is_safety_critical'=>1])->assertSessionHasNoErrors();
+        $item=TechnicalResource::whereTitle('Test publication')->firstOrFail();
+        $this->actingAs($reviewer)->post(route('admin.resources.decide',[$item,'reject']),['version'=>1,'comment'=>'Fixture rejection'])->assertRedirect();
+        $this->assertSame('rejected',$item->fresh()->review_status);
+        $this->post(route('admin.resources.approve',$item),['version'=>1,'checks'=>ResourceReviewController::CHECKS])->assertStatus(409);
+        $this->actingAs($user)->post(route('admin.resources.decide',[$item,'archive']),['version'=>1])->assertRedirect();
+        $this->assertSame('archived',$item->fresh()->review_status);
+        $this->get(route('resources.show',$item->slug))->assertNotFound();
+    }
+
     public function test_scheduled_campaign_and_page_menu_disappear_when_due(): void
     {
         $this->seed(ProductionSeeder::class);
@@ -77,6 +128,8 @@ class CmsWorkflowTest extends TestCase
         $this->post($save, ['links' => [1 => ['parent' => 1] + $link]] + $data)->assertSessionHasErrors('links');
         $this->post($save, ['links' => [1 => $link], 'mode' => 'live'] + $data)->assertSessionHasNoErrors();
         $this->get(route('home'))->assertOk()->assertSee('Custom nav')->assertSee('Preview title');
+        $this->post($save,['links'=>[1=>$link,2=>['label'=>'First entry','order'=>0]+$link],'mode'=>'live']+$data)->assertSessionHasNoErrors();
+        $this->get(route('home'))->assertSeeInOrder(['First entry','Custom nav']);
         $window = ['start' => now('Africa/Lagos')->addHour()->format('Y-m-d\TH:i'),
             'end' => now('Africa/Lagos')->addHours(2)->format('Y-m-d\TH:i'),
             'primary' => 'Open directory', 'primary_route' => 'directory.index'];
@@ -170,6 +223,7 @@ class CmsWorkflowTest extends TestCase
         $data = ['title' => 'Sample page', 'body' => 'Description', 'status' => 'published'];
         $this->post(route('admin.cms.pages.store'), $data)->assertSessionHasNoErrors();
         $page = Page::whereSlug('sample-page')->firstOrFail();
+        $this->post(route('admin.cms.change', ['pages', $page, 'seo']), ['meta_title'=>str_repeat('x',181)])->assertSessionHasErrors('meta_title');
         $this->post(route('admin.cms.change', ['pages', $page, 'seo']), ['meta_title' => 'Metadata example'])->assertRedirect();
         $this->get(route('page.show', 'sample-page'))->assertSee('Metadata example')->assertSee('noindex');
         $this->get(route('sitemap'))->assertDontSee('sample-page');
@@ -264,7 +318,10 @@ class CmsWorkflowTest extends TestCase
         $this->get(route('admin.cms.overview'))->assertOk()->assertSee('Sample');
         $this->post(route('admin.cms.pages.store'), ['body' => 'overwrite'] + $data)->assertSessionHasErrors('slug');
         $this->assertSame($page->body, $page->fresh()->body);
-        $this->post(route('admin.cms.pages.publish', $page))->assertForbidden();
+        $other=User::factory()->create(['email_verified_at'=>now()]);
+        $other->givePermissionTo('admin.access');
+        $this->actingAs($other)->get(route('admin.cms.pages.preview',$page))->assertForbidden();
+        $this->actingAs($user)->post(route('admin.cms.pages.publish', $page))->assertForbidden();
         $this->post(route('admin.cms.announcements.store'), $data)->assertForbidden();
         $change = fn ($action) => route('admin.cms.change', ['pages', $page, $action]);
         $this->post($change('approve'))->assertForbidden();

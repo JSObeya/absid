@@ -436,6 +436,15 @@ class SecurityHardening03ATest extends TestCase
         $this->post(route('member.knowledge.bookmark', $membersRes), ['remove' => 1])->assertRedirect();
         $this->assertDatabaseMissing('resource_bookmarks', ['resource_id' => $membersRes->id]);
 
+        foreach ([\App\Enums\MembershipStatus::Suspended,\App\Enums\MembershipStatus::Revoked] as $blocked) {
+            $activeMember->update(['status'=>$blocked]);
+            $this->actingAs($activeMember->user->fresh())->get(route('resources.download',$membersRes->slug))->assertForbidden();
+            $this->get(route('resources.index',['q'=>$membersRes->title]))->assertDontSee(route('resources.show',$membersRes->slug));
+            $this->get(route('resources.show',$membersRes->slug))->assertForbidden();
+        }
+        $activeMember->update(['status'=>\App\Enums\MembershipStatus::Active]);
+        $this->actingAs($activeMember->user->fresh());
+
         // Unapproved safety-critical PDF blocked for public & active member, allowed for authorized officer
         Storage::disk('private')->put('technical-resources/unapproved-safety.pdf', '%PDF-1.4 draft safety');
         $unapprovedRes = TechnicalResource::create([
