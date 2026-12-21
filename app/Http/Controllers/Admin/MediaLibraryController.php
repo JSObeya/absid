@@ -98,6 +98,7 @@ class MediaLibraryController extends Controller
                     abort_if(collect($layout['banners'] ?? [])->contains('image',$item->id),409,'Remove the campaign image first.');
                     abort_if((int) data_get($layout, 'hero.image') === $item->id, 409, 'Remove the banner reference first.');
                 }
+                abort_if(DB::table('technical_resources')->where('body','like','%/media/files/'.$item->id.'%')->exists(),409,'Remove the resource reference first.');
                 abort_if(\App\Models\Faq::where('answer','like','%/media/files/'.$item->id.'%')->exists(),409,'Remove the FAQ reference first.');
                 foreach ([Page::class, Post::class] as $model) {
                     $used = $model::where('social_image_id', $item->id)->orWhere('body', 'like', '%'.$item->file_path.'%')

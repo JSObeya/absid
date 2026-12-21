@@ -175,6 +175,7 @@ class OperationsAdminController extends Controller
             'summary' => ['nullable', 'string', 'max:500'],
             'body' => ['nullable', 'string'],
             'external_url' => ['nullable', 'url:http,https', 'max:500'],
+            'tags'=>['nullable','string','max:500'],
             'publisher' => ['nullable', 'string', 'max:255'],
             'equipment' => ['nullable', 'string', 'max:255'],
             'access_level' => ['required', 'in:public,members_only'],
@@ -185,7 +186,7 @@ class OperationsAdminController extends Controller
         ]);
 
         $safetyCritical = $request->boolean('is_safety_critical');
-        $canAutoApprove = ! $safetyCritical && ! $request->boolean('draft');
+        $canAutoApprove = $request->user()->canAny(['cms.publish','resources.approve_safety']) && ! $safetyCritical && ! $request->boolean('draft');
         $filePath = null;
         if ($request->hasFile('resource_file')) {
             try {
@@ -440,7 +441,7 @@ class OperationsAdminController extends Controller
         $post->update([
             'status' => 'published',
             'published_at' => $post->published_at ?? now(),
-            'approved_by' => $request->user()->id,
+            'approved_by' => $post->approved_by ?? $request->user()->id,
         ]);
 
         $this->audit->log('cms.post_published', $post, null, ['title' => $post->title], $request->user());
@@ -452,7 +453,7 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('cms.publish'), 403);
 
-        $post->update(['status' => 'draft']);
+        $post->update(['status' => 'draft','published_at'=>null,'approved_by'=>null]);
         $this->audit->log('cms.post_unpublished', $post, null, ['title' => $post->title], $request->user());
 
         return back()->with('success', "Article [{$post->title}] returned to draft.");
@@ -462,7 +463,7 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('cms.publish'), 403);
 
-        $post->update(['status' => 'archived']);
+        $post->update(['status' => 'archived','published_at'=>null,'approved_by'=>null]);
         $this->audit->log('cms.post_archived', $post, null, ['title' => $post->title], $request->user());
 
         return back()->with('success', "Article [{$post->title}] archived.");
@@ -527,7 +528,7 @@ class OperationsAdminController extends Controller
         $page->update([
             'status' => 'published',
             'published_at' => $page->published_at ?? now(),
-            'approved_by' => $request->user()->id,
+            'approved_by' => $page->approved_by ?? $request->user()->id,
         ]);
 
         $this->audit->log('cms.page_published', $page, null, ['slug' => $page->slug], $request->user());
@@ -539,7 +540,7 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('cms.publish'), 403);
 
-        $page->update(['status' => 'draft']);
+        $page->update(['status' => 'draft','published_at'=>null,'approved_by'=>null]);
         $this->audit->log('cms.page_unpublished', $page, null, ['slug' => $page->slug], $request->user());
 
         return back()->with('success', "Page [{$page->title}] returned to draft.");
@@ -549,7 +550,7 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('cms.publish'), 403);
 
-        $page->update(['status' => 'archived']);
+        $page->update(['status' => 'archived','published_at'=>null,'approved_by'=>null]);
         $this->audit->log('cms.page_archived', $page, null, ['slug' => $page->slug], $request->user());
 
         return back()->with('success', "Page [{$page->title}] archived.");

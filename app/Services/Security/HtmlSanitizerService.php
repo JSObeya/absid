@@ -84,7 +84,7 @@ class HtmlSanitizerService
                     }
                     if ($name === 'href') {
                         $val = trim($attr->nodeValue);
-                        if (! preg_match('~^(https?://|mailto:|/(?!/)|#)~i', $val)) {
+                        if (str_contains($val,'\\') || preg_match('/[\x00-\x1f\x7f]/',$val) || ! preg_match('~^(https?://|mailto:|/(?!/)|#)~i', $val)) {
                             $attrsToRemove[] = $attr->nodeName;
                         }
                     }

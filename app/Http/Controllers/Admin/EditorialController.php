@@ -73,6 +73,7 @@ class EditorialController extends Controller
                 abort_unless($row, 404);
                 $snapshot = json_decode($row->after, true, flags: JSON_THROW_ON_ERROR);
                 if ($kind === 'faqs') {
+                    $snapshot['answer']=app(HtmlSanitizerService::class)->sanitize($snapshot['answer']??'');
                     $item->fill($snapshot)->update(['archived_at'=>null, 'is_published' => false]);
                 } else {
                     unset($snapshot['slug'], $snapshot['is_system_page'], $snapshot['created_by'], $snapshot['author_id']);

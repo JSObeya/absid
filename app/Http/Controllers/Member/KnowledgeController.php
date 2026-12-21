@@ -11,7 +11,7 @@ class KnowledgeController extends Controller
 {
     public function bookmark(Request $request, TechnicalResource $resource)
     {
-        abort_unless($resource->isPublished(), 404);
+        abort_unless(TechnicalResource::released()->whereKey($resource->id)->exists(), 404);
         $key = ['user_id' => $request->user()->id, 'resource_id' => $resource->id];
         if ($request->boolean('remove')) {
             DB::table('resource_bookmarks')->where($key)->delete();

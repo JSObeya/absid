@@ -373,7 +373,7 @@ class PublicSiteController extends Controller
     {
         $request->validate(['author'=>'nullable|string|max:120','category'=>'nullable|string|max:50','q'=>'nullable|string|max:180']);
         $posts = Post::published()
-            ->when($request->filled('author'),fn ($q)=>$q->whereHas('author',fn ($a)=>$a->where('name','like','%'.$request->input('author').'%')))
+
             ->when($request->query('category'), fn ($q, $cat) => $q->where('category', $cat))
             ->when($request->query('q'), fn ($q, $s) => $q->where(fn ($search)=>$search->where('title','like',"%{$s}%")->orWhere('tags','like',"%{$s}%")->orWhere('excerpt','like',"%{$s}%")))
             ->latest('published_at')

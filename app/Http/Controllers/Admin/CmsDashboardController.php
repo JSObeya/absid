@@ -23,7 +23,7 @@ class CmsDashboardController extends Controller
         $posts = Post::groupBy('status')->selectRaw('status, count(*) as total')->pluck('total', 'status');
         $stats = [
             'Pages' => $pages->sum(),
-            'Published pages' => $pages->get('published', 0),
+            'Published pages' => Page::unexpired()->where('status','published')->where(fn ($q)=>$q->whereNull('published_at')->orWhere('published_at','<=',now()))->count(),
             'Draft pages' => $pages->get('draft', 0),
             'Archived pages' => $pages->get('archived', 0),
             'Articles' => $posts->sum(),
