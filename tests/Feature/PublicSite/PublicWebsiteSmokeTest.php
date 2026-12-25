@@ -25,19 +25,32 @@ class PublicWebsiteSmokeTest extends TestCase
             ->assertSee('images/absid-logo.png')
             ->assertSee('favicon.ico')
             ->assertSee('Powering a Sustainable Future Through Professional Excellence.')
-            ->assertSee('To be a credible, professional, and technically competent body')
-            ->assertSee('Uniting solar-energy professionals, practitioners, and businesses')
-            ->assertSee('without bias to tribal or religious affiliations')
+            ->assertSee('A. Vision')
+            ->assertSee('B. Mission')
+            ->assertSee('C. Objectives')
+            ->assertSee('To be a credible, professional, and technically competent body, promoting sustainable renewable-energy access, professional standards, economic development, and environmental sustainability.')
+            ->assertSee('Uniting solar-energy professionals, practitioners, and businesses for capacity building, technical standards advancement, and professional development for responsible industry growth.')
+            ->assertSee('To promote professionalism, competence, and ethical conduct among members without bias to tribal or religious affiliations.')
+            ->assertSee('Foster better relationships among all players in the Solar industry and the general public.')
+            ->assertSee('Membership of the Association shall consist of the following three categories:')
+            ->assertSee('Solar Engineers, Dealers, Installers, Technicians, and Consultants.')
             ->assertSee('Become a Member')
             ->assertSee('Verify a Member');
 
         $this->get('/about')->assertOk()
+            ->assertSee('Vision, Mission, Objectives, and Membership Criteria of the Association')
             ->assertSee('A. Vision')
             ->assertSee('B. Mission')
-            ->assertSee('C. Objectives');
+            ->assertSee('C. Objectives')
+            ->assertSee('Eligibility')
+            ->assertSee('Membership of the Association shall consist of the following three categories:')
+            ->assertSee('Solar Engineers, Dealers, Installers, Technicians, and Consultants.');
 
         $this->get('/membership')->assertOk()
             ->assertSee('Eligibility')
+            ->assertSee('Membership Categories')
+            ->assertSee('Membership of the Association shall consist of the following three categories:')
+            ->assertSee('Solar Engineers, Dealers, Installers, Technicians, and Consultants.')
             ->assertSee('Admission and Registration Procedure');
 
         $this->get('/contact')->assertOk()

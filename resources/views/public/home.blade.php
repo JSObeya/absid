@@ -102,16 +102,20 @@
 @case(1)
 {{-- Vision & Mission --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <div class="max-w-3xl mb-8">
+        <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Authoritative Identity</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-1">Vision, Mission, Objectives, and Membership Criteria of the Association</h2>
+    </div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs">
             <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#14532D] mb-3">
-                <i data-lucide="compass" class="w-4 h-4 text-[#16A34A]"></i> Our Vision
+                <i data-lucide="compass" class="w-4 h-4 text-[#16A34A]"></i> A. Vision
             </div>
             <p class="text-slate-700 text-base leading-relaxed">{{ $vision }}</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs">
             <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#14532D] mb-3">
-                <i data-lucide="target" class="w-4 h-4 text-[#16A34A]"></i> Our Mission
+                <i data-lucide="target" class="w-4 h-4 text-[#16A34A]"></i> B. Mission
             </div>
             <p class="text-slate-700 text-base leading-relaxed">{{ $mission }}</p>
         </div>
@@ -124,8 +128,8 @@
 <section class="bg-white border-y border-slate-200 py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="max-w-2xl mb-10">
-            <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Authoritative Mandate</span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-1">Seven Core Association Objectives</h2>
+            <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Seven Core Objectives</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-1">C. Objectives</h2>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             @foreach($objectives as $idx => $obj)
@@ -146,9 +150,9 @@
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
         <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Official Categories</span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-1">Membership Categories &amp; Fees</h2>
-            <p class="text-sm text-slate-600 mt-1">All application fees are non-refundable. The one-time registration fee is payable strictly after approval.</p>
+            <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Membership &amp; Registration</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-1">Membership Categories</h2>
+            <p class="text-sm text-slate-600 mt-1">Membership of the Association shall consist of the following three categories: All application fees are non-refundable, and the one-time registration fee is payable strictly after approval.</p>
         </div>
         <a href="{{ route('membership.info') }}" class="text-sm font-semibold text-[#14532D] hover:underline inline-flex items-center gap-1">
             Full Eligibility &amp; Tracking <i data-lucide="arrow-right" class="w-4 h-4"></i>

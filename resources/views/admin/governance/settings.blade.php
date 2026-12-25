@@ -28,6 +28,29 @@
     </div>
 
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+        <h2 class="font-bold text-base mb-1">Official Vision, Mission &amp; Objectives</h2>
+        <p class="text-xs text-slate-500 mb-3">Displayed across the Homepage and About ABSID page. Update only when formally amended by the Association.</p>
+        @php
+            $objectivesRaw = $settings['org_objectives']->value ?? '[]';
+            $objectivesList = is_string($objectivesRaw) ? (json_decode($objectivesRaw, true) ?: []) : (is_array($objectivesRaw) ? $objectivesRaw : []);
+        @endphp
+        <div class="space-y-3 text-sm">
+            <div>
+                <label for="org_vision" class="block text-xs font-medium mb-1">A. Vision</label>
+                <textarea id="org_vision" name="org_vision" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2">{{ old('org_vision', $settings['org_vision']->value ?? '') }}</textarea>
+            </div>
+            <div>
+                <label for="org_mission" class="block text-xs font-medium mb-1">B. Mission</label>
+                <textarea id="org_mission" name="org_mission" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2">{{ old('org_mission', $settings['org_mission']->value ?? '') }}</textarea>
+            </div>
+            <div>
+                <label for="org_objectives_text" class="block text-xs font-medium mb-1">C. Objectives (one objective per line)</label>
+                <textarea id="org_objectives_text" name="org_objectives_text" rows="7" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2">{{ old('org_objectives_text', implode("\n", $objectivesList)) }}</textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
         <h2 class="font-bold text-base mb-1">Official Contact Information</h2>
         <p class="text-xs text-slate-500 mb-3">Hidden from public display until populated and explicitly approved below.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">

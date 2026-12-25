@@ -1046,6 +1046,19 @@ class OperationsAdminController extends Controller
             SystemSetting::setValue($key, $val, $group, $type, $isPublic, $request->user()->id);
         }
 
+        if ($request->filled('org_vision')) {
+            SystemSetting::setValue('org_vision', trim((string) $request->input('org_vision')), 'organization', 'string', true, $request->user()->id);
+        }
+        if ($request->filled('org_mission')) {
+            SystemSetting::setValue('org_mission', trim((string) $request->input('org_mission')), 'organization', 'string', true, $request->user()->id);
+        }
+        if ($request->filled('org_objectives_text')) {
+            $objectives = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $request->input('org_objectives_text')) ?: [])));
+            if ($objectives !== []) {
+                SystemSetting::setValue('org_objectives', $objectives, 'organization', 'json', true, $request->user()->id);
+            }
+        }
+
         $this->audit->log('settings.updated', null, null, ['updated_by' => $request->user()->id], $request->user());
 
         return back()->with('success', 'System settings updated.');

@@ -35,7 +35,14 @@
                 </ol>
             </div>
             <div class="bg-white rounded-2xl border border-slate-200 p-7 shadow-xs">
-                <h2 class="text-xl font-bold text-[#0F172A] mb-4">Admission and Registration Procedure</h2>
+                <h2 class="text-xl font-bold text-[#0F172A] mb-3">Membership Categories</h2>
+                <p class="text-sm text-slate-600 mb-3">Membership of the Association shall consist of the following three categories:</p>
+                <ol class="space-y-2.5 text-sm text-slate-700 leading-relaxed list-decimal pl-5 mb-5">
+                    <li><strong>Professional Members:</strong> Persons actively engaged in the solar energy industry with recognized competence, including Solar Engineers, Dealers, Installers, Technicians, and Consultants.</li>
+                    <li><strong>Associate Members:</strong> Individuals, institutions, students, researchers, investors, manufacturers, and suppliers relevant to the sector who do not qualify as Professional Members.</li>
+                    <li><strong>Honorary Members:</strong> Distinguished individuals who have rendered exceptional service to the solar sector or the Association, conferred by the General Body.</li>
+                </ol>
+                <h3 class="text-lg font-bold text-[#0F172A] mb-3">Admission and Registration Procedure</h3>
                 <ol class="space-y-3 text-sm text-slate-700 leading-relaxed list-decimal pl-5">
                     <li><strong>Application Form:</strong> An intending member shall obtain an official Application Form from the General Secretary upon payment of a non-refundable application fee specified for their category (Professional Member: ₦2,000.00; Associate Member: ₦3,000.00; Honorary Member: ₦5,000.00).</li>
                     <li><strong>Endorsement:</strong> The completed application form must be duly endorsed and signed by any two (2) members of the executive council, and reviewed upon submission by the executive council for approval.</li>

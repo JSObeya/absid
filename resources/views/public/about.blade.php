@@ -8,7 +8,7 @@
         <span class="text-xs font-bold uppercase tracking-wider text-[#FACC15]">A Professional, Non-Profit and Non-Partisan Association</span>
         <h1 class="text-3xl sm:text-4xl font-extrabold mt-2">{{ $cmsPage?->title ?: 'Association of Benue Solar Installers and Dealers (ABSID)' }}</h1>
         <p class="text-slate-300 mt-3 max-w-3xl text-base leading-relaxed">
-            {{ $cmsPage?->excerpt ?: 'Vision, Mission, Objectives and Membership Criteria of the Association — uniting solar-energy practitioners and businesses for capacity building, technical standards advancement, and responsible industry growth.' }}
+            {{ $cmsPage?->excerpt ?: 'Vision, Mission, Objectives, and Membership Criteria of the Association — uniting solar-energy professionals, practitioners, and businesses for capacity building, technical standards advancement, and professional development for responsible industry growth.' }}
         </p>
     </div>
 </div>
@@ -40,6 +40,38 @@
                 </li>
             @endforeach
         </ol>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-8 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Membership &amp; Registration</span>
+                <h2 class="text-2xl font-bold text-[#0F172A] mt-1">Eligibility &amp; Membership Categories</h2>
+            </div>
+            <a href="{{ route('membership.info') }}" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white text-xs font-bold px-4 py-2.5 transition">
+                Fees, Procedure &amp; Application &rarr;
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="rounded-xl bg-[#F8FAFC] border border-slate-200 p-6">
+                <h3 class="text-base font-bold text-[#14532D] mb-3">Eligibility</h3>
+                <ol class="space-y-2.5 text-sm text-slate-700 leading-relaxed list-decimal pl-5">
+                    <li>Membership shall be open to individuals and business entities actively engaged in, professionally connected with, or demonstrably interested in solar and renewable-energy products and services in Nigeria, subject to the requirements of this Constitution.</li>
+                    <li>An applicant seeking Professional Membership shall demonstrate relevant engagement in the solar or renewable-energy sector and provide such evidence of business, professional practice, training or sector involvement as the Association may reasonably require. Associate and Honorary Membership shall be subject to the requirements applicable to their respective categories.</li>
+                    <li>An applicant must be of good character and shall be subject to the admission and disciplinary provisions of this Constitution.</li>
+                </ol>
+            </div>
+            <div class="rounded-xl bg-[#F8FAFC] border border-slate-200 p-6">
+                <h3 class="text-base font-bold text-[#14532D] mb-2">Membership Categories</h3>
+                <p class="text-sm text-slate-600 mb-3">Membership of the Association shall consist of the following three categories:</p>
+                <ol class="space-y-2.5 text-sm text-slate-700 leading-relaxed list-decimal pl-5">
+                    <li><strong>Professional Members:</strong> Persons actively engaged in the solar energy industry with recognized competence, including Solar Engineers, Dealers, Installers, Technicians, and Consultants.</li>
+                    <li><strong>Associate Members:</strong> Individuals, institutions, students, researchers, investors, manufacturers, and suppliers relevant to the sector who do not qualify as Professional Members.</li>
+                    <li><strong>Honorary Members:</strong> Distinguished individuals who have rendered exceptional service to the solar sector or the Association, conferred by the General Body.</li>
+                </ol>
+            </div>
+        </div>
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200 p-8">
