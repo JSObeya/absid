@@ -201,6 +201,23 @@ class ReferenceDataSeeder extends Seeder
             ],
         ];
 
+        foreach (Page::sitePageDefinitions() as $sitePage) {
+            Page::firstOrCreate(
+                ['slug' => $sitePage['slug']],
+                [
+                    'title' => $sitePage['title'],
+                    'excerpt' => $sitePage['excerpt'],
+                    'body' => $sitePage['body'],
+                    'meta_title' => $sitePage['meta_title'],
+                    'meta_description' => $sitePage['meta_description'],
+                    'status' => 'published',
+                    'published_at' => now(),
+                    'is_system_page' => true,
+                    'indexable' => true,
+                ]
+            );
+        }
+
         foreach ($pages as $page) {
             Page::firstOrCreate(
                 ['slug' => $page['slug']],

@@ -1,6 +1,6 @@
 @extends('layouts.public')
-@section('title', 'ABSID — Association of Benue Solar Installers and Dealers')
-@section('meta_description', 'Official portal of the Association of Benue Solar Installers and Dealers (ABSID) — promoting sustainable renewable-energy access, technical standards, training, and verified membership.')
+@section('title', $cmsPage?->meta_title ?: 'ABSID — Association of Benue Solar Installers and Dealers')
+@section('meta_description', $cmsPage?->meta_description ?: 'Official portal of the Association of Benue Solar Installers and Dealers (ABSID) — promoting sustainable renewable-energy access, technical standards, training, and verified membership.')
 
 @section('content')
 @foreach($publicNotices as $notice)
@@ -23,11 +23,15 @@
                 Professional &bull; Non-Profit &bull; Non-Partisan Association
             </div>
             <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight text-white">
-                {{ $siteLayout['headline'] ?: $heroHeadline }}
+                {{ $siteLayout['headline'] ?: ($cmsPage?->title ?: $heroHeadline) }}
             </h1>
             <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
-                @if(!empty($hero['support'])) {{ $hero['support'] }} @else
-                The <strong class="text-white">Association of Benue Solar Installers and Dealers (ABSID)</strong> unites solar-energy engineers, installers, dealers, technicians, consultants, and industry stakeholders to advance technical safety, competence, and responsible renewable-energy growth.
+                @if(!empty($hero['support']))
+                    {{ $hero['support'] }}
+                @elseif($cmsPage?->excerpt)
+                    {{ $cmsPage->excerpt }}
+                @else
+                    The <strong class="text-white">Association of Benue Solar Installers and Dealers (ABSID)</strong> unites solar-energy engineers, installers, dealers, technicians, consultants, and industry stakeholders to advance technical safety, competence, and responsible renewable-energy growth.
                 @endif
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-2">
@@ -86,6 +90,13 @@
         </div>
     </div>
 </section>
+@if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+    <div class="bg-white rounded-2xl border border-slate-200 p-7 sm:p-8 shadow-xs prose-absid">
+        {!! $cmsPage->sanitizedBody() !!}
+    </div>
+</section>
+@endif
 
 @break
 @case(1)

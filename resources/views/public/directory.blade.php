@@ -1,12 +1,13 @@
 @extends('layouts.public')
-@section('title', 'Professional Member Directory — ABSID')
+@section('title', $cmsPage?->meta_title ?: 'Professional Member Directory — ABSID')
+@section('meta_description', $cmsPage?->meta_description ?: ($cmsPage?->excerpt ?: 'Search verified ABSID members.'))
 
 @section('content')
 <div class="bg-[#0F172A] text-white py-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 class="text-3xl font-extrabold">Professional Member Directory</h1>
+        <h1 class="text-3xl font-extrabold">{{ $cmsPage?->title ?: 'Professional Member Directory' }}</h1>
         <p class="text-slate-300 mt-2 text-sm max-w-2xl">
-            Search verified ABSID members who have explicitly opted into public listing and received administrative listing approval.
+            {{ $cmsPage?->excerpt ?: 'Search verified ABSID members who have explicitly opted into public listing and received administrative listing approval.' }}
         </p>
     </div>
 </div>
@@ -32,8 +33,12 @@
         </button>
     </form>
 
-    <div class="rounded-xl bg-slate-100 border border-slate-200 px-4 py-3 text-xs text-slate-700">
-        <strong>Directory Notice:</strong> Listings confirm active ABSID membership standing. Clients should independently confirm project-specific licensing, technical qualifications, and commercial terms with practitioners.
+    <div class="rounded-xl bg-slate-100 border border-slate-200 px-4 py-3 text-xs text-slate-700 prose-absid">
+        @if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+            {!! $cmsPage->sanitizedBody() !!}
+        @else
+            <strong>Directory Notice:</strong> Listings confirm active ABSID membership standing. Clients should independently confirm project-specific licensing, technical qualifications, and commercial terms with practitioners.
+        @endif
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

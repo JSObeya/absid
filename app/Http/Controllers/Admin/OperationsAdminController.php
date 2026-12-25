@@ -364,8 +364,8 @@ class OperationsAdminController extends Controller
             ->when($request->boolean('mine'), fn ($q) => $q->where('reviewer_id', $request->user()->id)->whereIn('status',['pending_approval','pending_review']))
             ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq->where('title', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")))
             ->when($status !== '', fn ($q) => $q->where('status', $status))
-            ->latest()
-            ->paginate(10, ['*'], 'pages_page')
+            ->latest('id')
+            ->paginate(25, ['*'], 'pages_page')
             ->withQueryString();
 
         $faqs = Faq::query()
@@ -469,6 +469,15 @@ class OperationsAdminController extends Controller
         return back()->with('success', "Article [{$post->title}] archived.");
     }
 
+    public function editPage(Request $request, Page $page): View
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        return view('admin.operations.page-edit', [
+            'page' => $page,
+        ]);
+    }
+
     public function updatePage(Request $request, Page $page): RedirectResponse
     {
         abort_unless($request->user()->can('cms.manage'), 403);
@@ -477,7 +486,9 @@ class OperationsAdminController extends Controller
             'title' => ['required', 'string', 'max:180'],
             'slug' => ['nullable', 'string', 'max:180'],
             'excerpt' => ['nullable', 'string', 'max:400'],
-            'body' => ['required', 'string'],
+            'body' => [$page->isSitePage() ? 'nullable' : 'required', 'string'],
+            'meta_title' => ['nullable', 'string', 'max:180'],
+            'meta_description' => ['nullable', 'string', 'max:320'],
             'status' => ['required', 'in:draft,pending_approval,published,archived'],
         ]);
 
@@ -486,7 +497,7 @@ class OperationsAdminController extends Controller
             $status = 'pending_approval';
         }
 
-        $slug = Str::slug(($validated['slug'] ?? null) ?: $validated['title']);
+        $slug = Str::slug(($validated['slug'] ?? null) ?: ($page->is_system_page ? $page->slug : $validated['title']));
         if ($slug === '' || strlen($slug) > 180 || DB::table('page_aliases')->where('slug', $slug)->exists() || Page::where('slug', $slug)->where('id', '!=', $page->id)->exists()) {
             return back()->with('error', "The page slug [{$slug}] is invalid or already in use by another CMS page.");
         }
@@ -497,15 +508,25 @@ class OperationsAdminController extends Controller
         }
         abort_if($page->reviewer_id && $status === 'published', 409, 'Submit edits for assigned review.');
         abort_if(in_array($page->status, ['published','approved','scheduled','archived']) && ! $request->user()->can('cms.publish'), 403);
-        $page->update([
+
+        $updateData = [
             'title' => trim($validated['title']),
             'slug' => $slug,
             'excerpt' => $validated['excerpt'] ?? null,
-            'body' => $this->sanitizer->sanitize($validated['body']),
+            'body' => $this->sanitizer->sanitize($validated['body'] ?? ''),
             'status' => $status,
             'published_at' => $status === 'published' ? ($page->published_at ?? now()) : $page->published_at,
             'approved_by' => $status === 'published' ? $request->user()->id : null,
-        ]);
+        ];
+
+        if ($request->has('meta_title')) {
+            $updateData['meta_title'] = $validated['meta_title'] !== '' ? trim((string) $validated['meta_title']) : null;
+        }
+        if ($request->has('meta_description')) {
+            $updateData['meta_description'] = $validated['meta_description'] !== '' ? trim((string) $validated['meta_description']) : null;
+        }
+
+        $page->update($updateData);
 
         $this->audit->log('cms.page_updated', $page, null, ['slug' => $page->slug, 'status' => $status], $request->user());
 

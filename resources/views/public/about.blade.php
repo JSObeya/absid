@@ -1,18 +1,24 @@
 @extends('layouts.public')
-@section('title', 'About ABSID — Association of Benue Solar Installers and Dealers')
+@section('title', $cmsPage?->meta_title ?: 'About ABSID — Association of Benue Solar Installers and Dealers')
+@section('meta_description', $cmsPage?->meta_description ?: ($cmsPage?->excerpt ?: 'About the Association of Benue Solar Installers and Dealers (ABSID).'))
 
 @section('content')
 <div class="bg-[#0F172A] text-white py-14">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <span class="text-xs font-bold uppercase tracking-wider text-[#FACC15]">A Professional, Non-Profit and Non-Partisan Association</span>
-        <h1 class="text-3xl sm:text-4xl font-extrabold mt-2">Association of Benue Solar Installers and Dealers (ABSID)</h1>
+        <h1 class="text-3xl sm:text-4xl font-extrabold mt-2">{{ $cmsPage?->title ?: 'Association of Benue Solar Installers and Dealers (ABSID)' }}</h1>
         <p class="text-slate-300 mt-3 max-w-3xl text-base leading-relaxed">
-            Vision, Mission, Objectives and Membership Criteria of the Association — uniting solar-energy practitioners and businesses for capacity building, technical standards advancement, and responsible industry growth.
+            {{ $cmsPage?->excerpt ?: 'Vision, Mission, Objectives and Membership Criteria of the Association — uniting solar-energy practitioners and businesses for capacity building, technical standards advancement, and responsible industry growth.' }}
         </p>
     </div>
 </div>
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+    @if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+        <div class="bg-white rounded-2xl border border-slate-200 p-8 prose-absid">
+            {!! $cmsPage->sanitizedBody() !!}
+        </div>
+    @endif
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-7">
             <h2 class="text-lg font-bold text-[#14532D] mb-2">A. Vision</h2>

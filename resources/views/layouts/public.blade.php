@@ -12,7 +12,7 @@
     <title>@yield('title', e($defaultTitle))</title>
     <meta name="description" content="@yield('meta_description', e($defaultDescription))">
     @php
-        $seoItem = request()->routeIs('page.show') ? ($page ?? null) : (request()->routeIs('news.show') ? ($post ?? null) : null);
+        $seoItem = request()->routeIs('page.show') ? ($page ?? null) : (request()->routeIs('news.show') ? ($post ?? null) : ($cmsPage ?? null));
     @endphp
     @if(($seoItem && !$seoItem->indexable) || request()->routeIs('admin.*') || (isset($resource) && $resource->access_level !== 'public'))
         <meta name="robots" content="noindex, nofollow">
@@ -71,6 +71,14 @@
                     Verify a Member
                 </a>
                 @auth
+                    @php
+                        $editablePage = $page ?? $cmsPage ?? null;
+                    @endphp
+                    @if($editablePage && auth()->user()->can('cms.manage'))
+                        <a href="{{ route('admin.cms.pages.edit', $editablePage) }}" class="rounded bg-emerald-700 hover:bg-emerald-600 px-2.5 py-0.5 text-white font-semibold transition">
+                            Edit This Page
+                        </a>
+                    @endif
                     <a href="{{ auth()->user()->can('admin.access') ? route('admin.dashboard') : route('member.dashboard') }}" class="text-[#FACC15] font-semibold hover:underline">
                         Portal Dashboard
                     </a>

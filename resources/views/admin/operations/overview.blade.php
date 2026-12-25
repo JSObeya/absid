@@ -23,6 +23,36 @@
         @endforeach
     </dl>
     @can('cms.manage')
+    @php
+        $editablePages = \App\Models\Page::where('is_system_page', true)->orderBy('id')->get();
+    @endphp
+    @if($editablePages->isNotEmpty())
+        <section class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="font-bold text-base">Website Pages (1-Click Edit)</h2>
+                    <p class="text-xs text-slate-500">Edit headings, subtitles, rich content, and SEO metadata for every public page on absid.org.</p>
+                </div>
+                <a href="{{ route('admin.cms.index') }}#pages" class="text-xs font-semibold text-[#14532D] dark:text-emerald-400 hover:underline">Manage all pages &rarr;</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                @foreach($editablePages as $sp)
+                    <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex flex-col justify-between gap-2">
+                        <div>
+                            <p class="font-bold text-slate-900 dark:text-white truncate">{{ $sp->title }}</p>
+                            <p class="font-mono text-[11px] text-slate-500">{{ $sp->publicPath() }}</p>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <a href="{{ route('admin.cms.pages.edit', $sp) }}" class="rounded-lg bg-[#14532D] text-white px-2.5 py-1 font-semibold hover:bg-[#16A34A]">Edit Page</a>
+                            @if($sp->isPublished())
+                                <a href="{{ $sp->publicUrl() }}" target="_blank" class="text-slate-500 hover:underline">View &rarr;</a>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
     <form action="{{ route('admin.cms.index') }}" class="flex flex-wrap gap-3">
         <input name="q" aria-label="Search content" placeholder="Search pages, news and FAQs" class="min-w-0 flex-1 rounded-lg dark:bg-slate-900">
         <select name="status" aria-label="Publication status" class="rounded-lg dark:bg-slate-900">

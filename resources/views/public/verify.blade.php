@@ -1,5 +1,6 @@
 @extends('layouts.public')
-@section('title', 'Verify ABSID Membership — Public Verification Portal')
+@section('title', $cmsPage?->meta_title ?: 'Verify ABSID Membership — Public Verification Portal')
+@section('meta_description', $cmsPage?->meta_description ?: ($cmsPage?->excerpt ?: 'Verify ABSID membership and certificate validity.'))
 
 @section('content')
 <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
@@ -7,9 +8,9 @@
         <div class="mx-auto h-12 w-12 rounded-2xl bg-[#14532D] text-[#FACC15] flex items-center justify-center mb-3">
             <i data-lucide="shield-check" class="w-6 h-6"></i>
         </div>
-        <h1 class="text-3xl font-extrabold text-[#0F172A]">Verify an ABSID Member</h1>
+        <h1 class="text-3xl font-extrabold text-[#0F172A]">{{ $cmsPage?->title ?: 'Verify an ABSID Member' }}</h1>
         <p class="text-sm text-slate-600 mt-2 max-w-xl mx-auto">
-            Confirm active membership and certificate validity using an official ABSID Registration Number, Certificate Number, or QR Verification Token.
+            {{ $cmsPage?->excerpt ?: 'Confirm active membership and certificate validity using an official ABSID Registration Number, Certificate Number, or QR Verification Token.' }}
         </p>
     </div>
 
@@ -76,9 +77,13 @@
             @endif
         @endif
 
-        <p class="mt-6 text-xs text-slate-500 leading-relaxed border-t border-slate-100 pt-4">
-            <strong>Notice:</strong> Public verification displays only approved membership standing and certificate validity. Private personal data is protected under ABSID privacy controls. ABSID membership confirms professional association affiliation and does not constitute a government licence or regulatory accreditation unless independently stated.
-        </p>
+        <div class="mt-6 text-xs text-slate-500 leading-relaxed border-t border-slate-100 pt-4 prose-absid">
+            @if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+                {!! $cmsPage->sanitizedBody() !!}
+            @else
+                <strong>Notice:</strong> Public verification displays only approved membership standing and certificate validity. Private personal data is protected under ABSID privacy controls. ABSID membership confirms professional association affiliation and does not constitute a government licence or regulatory accreditation unless independently stated.
+            @endif
+        </div>
     </div>
 </div>
 @endsection

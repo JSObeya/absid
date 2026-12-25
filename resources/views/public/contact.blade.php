@@ -1,11 +1,17 @@
 @extends('layouts.public')
-@section('title', 'Contact ABSID')
+@section('title', $cmsPage?->meta_title ?: 'Contact ABSID')
+@section('meta_description', $cmsPage?->meta_description ?: ($cmsPage?->excerpt ?: 'Contact the Secretariat of the Association of Benue Solar Installers and Dealers (ABSID).'))
 
 @section('content')
 <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 lg:grid-cols-3 gap-8">
     <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-8">
-        <h1 class="text-2xl font-extrabold text-[#0F172A]">Contact ABSID Secretariat</h1>
-        <p class="text-sm text-slate-600 mt-1 mb-6">Have a question about membership, training, partnerships, or verification? Send us a message below.</p>
+        <h1 class="text-2xl font-extrabold text-[#0F172A]">{{ $cmsPage?->title ?: 'Contact ABSID Secretariat' }}</h1>
+        <p class="text-sm text-slate-600 mt-1 mb-6">{{ $cmsPage?->excerpt ?: 'Have a question about membership, training, partnerships, or verification? Send us a message below.' }}</p>
+        @if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+            <div class="mb-6 rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700 prose-absid">
+                {!! $cmsPage->sanitizedBody() !!}
+            </div>
+        @endif
 
         <form method="POST" action="{{ route('contact.store') }}" class="space-y-4">
             @csrf

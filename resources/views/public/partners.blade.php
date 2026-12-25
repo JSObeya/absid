@@ -1,16 +1,22 @@
 @extends('layouts.public')
-@section('title', 'Stakeholders & Partnerships — ABSID')
+@section('title', $cmsPage?->meta_title ?: 'Stakeholders & Partnerships — ABSID')
+@section('meta_description', $cmsPage?->meta_description ?: ($cmsPage?->excerpt ?: 'Approved stakeholders and institutional partners of ABSID.'))
 
 @section('content')
 <div class="bg-[#0F172A] text-white py-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 class="text-3xl font-extrabold">Stakeholders &amp; Partnerships</h1>
+        <h1 class="text-3xl font-extrabold">{{ $cmsPage?->title ?: 'Stakeholders & Partnerships' }}</h1>
         <p class="text-slate-300 mt-2 text-sm max-w-2xl">
-            Promoting collaboration between the solar industry, regulators, professional bodies, financial institutions, Government, and academia. Only formally approved partnerships are displayed below.
+            {{ $cmsPage?->excerpt ?: 'Promoting collaboration between the solar industry, regulators, professional bodies, financial institutions, Government, and academia. Only formally approved partnerships are displayed below.' }}
         </p>
     </div>
 </div>
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    @if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+        <div class="mb-8 bg-white rounded-2xl border border-slate-200 p-6 prose-absid">
+            {!! $cmsPage->sanitizedBody() !!}
+        </div>
+    @endif
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse($partners as $partner)
             <div class="bg-white rounded-2xl border border-slate-200 p-6">

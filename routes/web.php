@@ -279,6 +279,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/cms/posts/{post}/archive', [OperationsAdminController::class, 'archivePost'])->middleware(EditorialTransaction::class)->name('cms.posts.archive');
 
         Route::post('/cms/pages', [OperationsAdminController::class, 'storePage'])->middleware(EditorialTransaction::class)->name('cms.pages.store');
+        Route::get('/cms/pages/{page}/edit', [OperationsAdminController::class, 'editPage'])->name('cms.pages.edit');
         Route::post('/cms/pages/{page}/update', [OperationsAdminController::class, 'updatePage'])->middleware(EditorialTransaction::class)->name('cms.pages.update');
         Route::get('/cms/pages/{page}/preview', [OperationsAdminController::class, 'previewPage'])->name('cms.pages.preview');
         Route::post('/cms/pages/{page}/publish', [OperationsAdminController::class, 'publishPage'])->middleware(EditorialTransaction::class)->name('cms.pages.publish');

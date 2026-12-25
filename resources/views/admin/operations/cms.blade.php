@@ -180,10 +180,21 @@
                     <div class="py-3 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="font-bold truncate">{{ $pg->title }}</p>
-                                <p class="font-mono text-[11px] text-slate-500">/p/{{ $pg->slug }} &bull; <strong>{{ strtoupper($pg->status) }}</strong></p>
+                                <p class="font-bold truncate">
+                                    {{ $pg->title }}
+                                    @if($pg->isSitePage())
+                                        <span class="ml-1 inline-block rounded bg-emerald-100 text-[#14532D] px-1.5 py-0.5 text-[10px] font-bold">Site Page</span>
+                                    @elseif($pg->is_system_page)
+                                        <span class="ml-1 inline-block rounded bg-slate-100 text-slate-700 px-1.5 py-0.5 text-[10px] font-bold">Governance</span>
+                                    @endif
+                                </p>
+                                <p class="font-mono text-[11px] text-slate-500">{{ $pg->publicPath() }} &bull; <strong>{{ strtoupper($pg->status) }}</strong></p>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5">
+                                <a href="{{ route('admin.cms.pages.edit', $pg) }}" class="rounded bg-[#14532D] text-white px-2.5 py-0.5 text-[11px] font-semibold">Edit Full Page</a>
+                                @if($pg->isPublished())
+                                    <a href="{{ $pg->publicUrl() }}" target="_blank" class="rounded border border-emerald-300 text-[#14532D] dark:text-emerald-400 px-2 py-0.5 text-[11px] font-semibold">Live</a>
+                                @endif
                                 <a class="underline" href="{{ route('admin.cms.history', ['pages', $pg]) }}">Review and history</a> <a href="{{ route('admin.cms.pages.preview', $pg) }}" target="_blank" class="rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold">Preview</a>
                                 @can('cms.publish')
                                     @if($pg->status !== 'published')
@@ -207,12 +218,12 @@
                             </div>
                         </div>
                         <details class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2">
-                            <summary class="cursor-pointer text-[11px] font-semibold text-[#14532D] dark:text-emerald-400">Edit Page</summary>
+                            <summary class="cursor-pointer text-[11px] font-semibold text-[#14532D] dark:text-emerald-400">Quick Edit Inline</summary>
                             <form method="POST" action="{{ route('admin.cms.pages.update', $pg) }}" class="mt-2 space-y-2">
                                 @csrf
                                 <input type="text" name="title" value="{{ $pg->title }}" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
                                 <div class="grid grid-cols-2 gap-2">
-                                    <input type="text" name="slug" value="{{ $pg->slug }}" required class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 font-mono">
+                                    <input type="text" name="slug" value="{{ $pg->slug }}" @if($pg->is_system_page) readonly @endif required class="rounded border border-slate-300 dark:border-slate-700 {{ $pg->is_system_page ? 'bg-slate-100 dark:bg-slate-800 text-slate-500' : 'bg-white dark:bg-slate-900' }} px-2 py-1 font-mono">
                                     <select name="status" class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">
                                         @foreach(['draft', 'pending_approval', 'published', 'archived'] as $st)
                                             <option value="{{ $st }}" @selected($pg->status === $st)>{{ ucfirst(str_replace('_', ' ', $st)) }}</option>
@@ -220,7 +231,7 @@
                                     </select>
                                 </div>
                                 <input type="text" name="excerpt" value="{{ $pg->excerpt }}" placeholder="Excerpt" class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1">
-                                <textarea data-rich-editor name="body" rows="3" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">{{ $pg->body }}</textarea>
+                                <textarea data-rich-editor name="body" rows="3" @if(!$pg->isSitePage()) required @endif class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">{{ $pg->body }}</textarea>
                                 <button type="submit" class="rounded bg-[#14532D] text-white px-3 py-1 font-semibold">Update Page</button>
                             </form>
                         </details>

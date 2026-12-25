@@ -1,17 +1,23 @@
 @extends('layouts.public')
-@section('title', 'Training, Workshops & Events — ABSID')
+@section('title', $cmsPage?->meta_title ?: 'Training, Workshops & Events — ABSID')
+@section('meta_description', $cmsPage?->meta_description ?: ($cmsPage?->excerpt ?: 'ABSID installer training and solar workshops.'))
 
 @section('content')
 <div class="bg-[#0F172A] text-white py-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 class="text-3xl font-extrabold">Training, Refresher Courses &amp; Events</h1>
+        <h1 class="text-3xl font-extrabold">{{ $cmsPage?->title ?: 'Training, Refresher Courses & Events' }}</h1>
         <p class="text-slate-300 mt-2 text-sm max-w-2xl">
-            Routine installer training, technical workshops, safety awareness sessions, and mentorship programmes promoting safe, competent solar deployment.
+            {{ $cmsPage?->excerpt ?: 'Routine installer training, technical workshops, safety awareness sessions, and mentorship programmes promoting safe, competent solar deployment.' }}
         </p>
     </div>
 </div>
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    @if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+        <div class="mb-8 bg-white rounded-2xl border border-slate-200 p-6 prose-absid">
+            {!! $cmsPage->sanitizedBody() !!}
+        </div>
+    @endif
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse($programmes as $prog)
             <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between shadow-xs">

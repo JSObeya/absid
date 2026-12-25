@@ -1,14 +1,20 @@
 @extends('layouts.public')
-@section('title', 'Media Gallery — ABSID')
+@section('title', $cmsPage?->meta_title ?: 'Media Gallery — ABSID')
+@section('meta_description', $cmsPage?->meta_description ?: ($cmsPage?->excerpt ?: 'Official ABSID photo albums and approved media gallery.'))
 
 @section('content')
 <div class="bg-[#0F172A] text-white py-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 class="text-3xl font-extrabold">Media Gallery</h1>
-        <p class="text-slate-300 mt-2 text-sm">Authentic uploaded association photographs and approved media. Any illustrative imagery is clearly labeled.</p>
+        <h1 class="text-3xl font-extrabold">{{ $cmsPage?->title ?: 'Media Gallery' }}</h1>
+        <p class="text-slate-300 mt-2 text-sm">{{ $cmsPage?->excerpt ?: 'Authentic uploaded association photographs and approved media. Any illustrative imagery is clearly labeled.' }}</p>
     </div>
 </div>
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    @if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+        <div class="mb-8 bg-white rounded-2xl border border-slate-200 p-6 prose-absid">
+            {!! $cmsPage->sanitizedBody() !!}
+        </div>
+    @endif
     <nav aria-label="Albums" class="mb-6 flex flex-wrap gap-3">
     <a class="underline" href="{{ route('gallery.index') }}">All photos</a>
     @foreach($albums as $album)

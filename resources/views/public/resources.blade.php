@@ -1,15 +1,24 @@
 @extends('layouts.public')
-@section('title', 'Technical Resources & Knowledge Centre — ABSID')
+@section('title', $cmsPage?->meta_title ?: 'Technical Resources & Knowledge Centre — ABSID')
+@section('meta_description', $cmsPage?->meta_description ?: ($cmsPage?->excerpt ?: 'Technical solar PV guides and knowledge resources from ABSID.'))
 
 @section('content')
 <div class="bg-[#0F172A] text-white py-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 class="text-3xl font-extrabold">Technical Resources &amp; Knowledge Centre</h1>
+        <h1 class="text-3xl font-extrabold">{{ $cmsPage?->title ?: 'Technical Resources & Knowledge Centre' }}</h1>
         <p class="text-slate-300 mt-2 text-sm max-w-2xl">
-            Structured renewable-energy guides covering Solar PV installation, electrical safety, battery storage, system design, testing, maintenance, and professional ethics.
+            {{ $cmsPage?->excerpt ?: 'Structured renewable-energy guides covering Solar PV installation, electrical safety, battery storage, system design, testing, maintenance, and professional ethics.' }}
         </p>
     </div>
 </div>
+
+@if($cmsPage && trim(strip_tags($cmsPage->body)) !== '')
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 prose-absid">
+        {!! $cmsPage->sanitizedBody() !!}
+    </div>
+</div>
+@endif
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 lg:grid-cols-4 gap-8">
     <aside class="space-y-2">

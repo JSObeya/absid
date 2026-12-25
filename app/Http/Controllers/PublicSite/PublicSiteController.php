@@ -46,6 +46,7 @@ class PublicSiteController extends Controller
     public function home(): View
     {
         return view('public.home', [
+            'cmsPage' => Page::publishedBySlug('home'),
             'publicNotices' => \App\Models\Announcement::visibleTo()->limit(4)->get(),
             'siteLayout' => SiteLayoutController::layout(),
             'vision' => SystemSetting::getValue('org_vision'),
@@ -71,6 +72,7 @@ class PublicSiteController extends Controller
     public function about(): View
     {
         return view('public.about', [
+            'cmsPage' => Page::publishedBySlug('about'),
             'vision' => SystemSetting::getValue('org_vision'),
             'mission' => SystemSetting::getValue('org_mission'),
             'objectives' => SystemSetting::getValue('org_objectives', []),
@@ -102,6 +104,7 @@ class PublicSiteController extends Controller
         }
 
         return view('public.membership', [
+            'cmsPage' => Page::publishedBySlug('membership'),
             'categories' => MembershipCategory::with('activeFeeSchedule')->where('is_active', true)->orderBy('sort_order')->get(),
             'faqs' => Faq::whereNull('archived_at')->where('is_published', true)->where('category', 'membership')->orderBy('sort_order')->get(),
             'trackRef' => $trackRef,
@@ -143,6 +146,7 @@ class PublicSiteController extends Controller
         }
 
         return view('public.directory', [
+            'cmsPage' => Page::publishedBySlug('directory'),
             'listings' => $query->latest('approved_at')->paginate(12)->withQueryString(),
             'categories' => MembershipCategory::where('is_active', true)->orderBy('sort_order')->get(),
             'specializations' => ProfessionalSpecialization::where('is_active', true)->orderBy('sort_order')->get(),
@@ -189,6 +193,7 @@ class PublicSiteController extends Controller
         $result = $query !== '' ? $this->certificateService->verifyPublic($query) : null;
 
         return view('public.verify', [
+            'cmsPage' => Page::publishedBySlug('verify'),
             'query' => $query,
             'result' => $result,
             'searched' => $query !== '',
@@ -200,6 +205,7 @@ class PublicSiteController extends Controller
         $result = $this->certificateService->verifyPublic($token);
 
         return view('public.verify', [
+            'cmsPage' => Page::publishedBySlug('verify'),
             'query' => $token,
             'result' => $result,
             'searched' => true,
@@ -214,7 +220,10 @@ class PublicSiteController extends Controller
             ->paginate(9)
             ->withQueryString();
 
-        return view('public.training', ['programmes' => $programmes]);
+        return view('public.training', [
+            'cmsPage' => Page::publishedBySlug('training'),
+            'programmes' => $programmes,
+        ]);
     }
 
     public function trainingShow(string $slug): View
@@ -295,6 +304,7 @@ class PublicSiteController extends Controller
             ->withQueryString();
 
         return view('public.resources', [
+            'cmsPage' => Page::publishedBySlug('resources'),
             'resources' => $resources,
             'categories' => ResourceCategory::orderBy('sort_order')->get(),
             'isMember' => $isMember,
@@ -380,7 +390,10 @@ class PublicSiteController extends Controller
             ->paginate(9)
             ->withQueryString();
 
-        return view('public.news', ['posts' => $posts]);
+        return view('public.news', [
+            'cmsPage' => Page::publishedBySlug('news'),
+            'posts' => $posts,
+        ]);
     }
 
     public function newsShow(string $slug): View|RedirectResponse
@@ -409,6 +422,7 @@ class PublicSiteController extends Controller
     public function gallery(): View
     {
         return view('public.gallery', [
+            'cmsPage' => Page::publishedBySlug('gallery'),
             'albums'=>DB::table('gallery_albums')->where('published',true)->orderBy('name')->get(),
             'items' => MediaItem::inGallery()->when(request()->filled('collection'),fn ($q)=>$q->where('gallery_album_id',request()->integer('collection')))
                 ->where(fn ($q) => $q->whereNull('mime')->orWhere('mime', 'like', 'image/%'))
@@ -420,6 +434,7 @@ class PublicSiteController extends Controller
     public function partners(): View
     {
         return view('public.partners', [
+            'cmsPage' => Page::publishedBySlug('partners'),
             'partners' => Partner::publiclyApproved()->orderBy('category')->orderBy('name')->get(),
         ]);
     }
@@ -427,13 +442,16 @@ class PublicSiteController extends Controller
     public function welfareInfo(): View
     {
         return view('public.welfare', [
+            'cmsPage' => Page::publishedBySlug('welfare'),
             'welfareEnabled' => (bool) SystemSetting::getValue('welfare_enabled', false),
         ]);
     }
 
     public function contactShow(): View
     {
-        return view('public.contact');
+        return view('public.contact', [
+            'cmsPage' => Page::publishedBySlug('contact'),
+        ]);
     }
 
     public function contactStore(Request $request): RedirectResponse
@@ -457,6 +475,10 @@ class PublicSiteController extends Controller
 
     public function pageShow(string $slug): View|RedirectResponse
     {
+        if (array_key_exists($slug, Page::SITE_PAGE_ROUTES)) {
+            return redirect()->route(Page::SITE_PAGE_ROUTES[$slug], [], 301);
+        }
+
         $id = DB::table('page_aliases')->where('slug', $slug)->value('page_id');
         if ($id) {
             $target = Page::findOrFail($id);
@@ -481,7 +503,14 @@ class PublicSiteController extends Controller
             route('partners.index'), route('welfare.public'), route('contact.show'),
         ];
 
-        $pages = Page::unexpired()->where('status', 'published')->where('indexable', true)->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))->pluck('slug')->map(fn ($s) => route('page.show', $s))->all();
+        $pages = Page::unexpired()
+            ->whereNotIn('slug', array_keys(Page::SITE_PAGE_ROUTES))
+            ->where('status', 'published')
+            ->where('indexable', true)
+            ->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()))
+            ->pluck('slug')
+            ->map(fn ($s) => route('page.show', $s))
+            ->all();
         $posts = Post::published()->where('indexable', true)->pluck('slug')->map(fn ($s) => route('news.show', $s))->all();
 
         $resources = TechnicalResource::released()->where('access_level', 'public')->pluck('slug')->map(fn ($slug) => route('resources.show', $slug))->all();
