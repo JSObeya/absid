@@ -32,3 +32,15 @@ Public information pass. Added date-bound approved biographies, portrait referen
 SEO and reports pass. Added editable defaults and article vocabulary, structured data, canonical slug controls, article aliases, author filters and filtered report breakdowns. CmsWorkflowTest and SecurityHardening03ATest passed 22 tests and 333 assertions. Filtered page counts, CSV inclusion and previous-slug refusal covered.
 Security pass. Strengthened resource publication, bookmark, archived FAQ restoration, image dependency and link validation. ConcurrentRegistration.php completed on disposable MySQL with six workers and three distinct results. No live money moved. The full suite initially passed 48 tests and 702 assertions.
 Automated acceptance pass. 48 tests and 713 assertions, zero failures, errors or skips. Scenario map in CMS_03B_ACCEPTANCE_MATRIX.md. Build succeeded with a main bundle size warning. Hostinger itself remains untested.
+
+## Post-handover integrity audit & bugfix pass (2026-12-25)
+Audited branch `codex/03a-verification-03b` at `234f26b` plus uncommitted edits (`resources/js/editor.js`, `resources/views/public/resources.blade.php`, `public/build/*`):
+- Applied all 11 pending additive 03B migrations (`2026_12_21_000001`..`2026_12_22_000005`) safely onto local development database `absid_portal` (23/23 Ran; previously caused local `SQLSTATE[42S22]` errors).
+- Upgraded `league/commonmark` (`2.10.15 => 2.11.5`) clearing medium vulnerability advisory `GHSA-3jp3-hwvj-8g9p` (`composer audit` now returns 0 advisories).
+- Fixed `LazyLoadingViolationException` in `Announcement::scopeVisibleTo()` by eager-loading `member.category`.
+- Fixed missing `author` query filter in `PublicSiteController::newsIndex()` and added the Author input to `resources/views/public/news.blade.php`.
+- Fixed empty-string hero button labels and route fallbacks in `resources/views/public/home.blade.php` (`!empty(...)` instead of `??`).
+- Hardened `resources/views/admin/operations/history.blade.php` and `review.blade.php` against `htmlspecialchars()` TypeErrors on non-scalar/array revision fields.
+- Added `imagescale()` failure guard in `app/Services/GalleryImageService.php` and missing casts (`indexable`, `archived_at`) on `Page`, `Post`, `Faq`, and `MediaItem`.
+- Added regression test `CmsWorkflowTest::test_03b_bugfixes_news_author_filter_hero_empty_fallback_announcement_eager_load_and_array_revision_rendering`.
+- Rebuilt Vite assets cleanly (`app-C9iIj1un.css`, `app-CeSOjyFA.js`, `editor-Bf5MyJFx.js`), verified `php artisan view:cache` (`0`), `php -l` (`0` errors), `composer validate` (`0`), `composer audit` (`0` advisories), and full PHPUnit suite: **49 passed, 724 assertions, 0 failures**. Local branch only — no push or Hostinger deployment.

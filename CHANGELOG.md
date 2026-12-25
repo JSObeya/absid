@@ -1,5 +1,16 @@
 # Changelog — `absid-membership-portal`
 
+## [1.3.1] — 2026-12-25 (03A/03B Integrity Audit, Bugfixes & Security Patch)
+
+### Fixed & Updated
+- **Security Advisory (`DEF-32`):** Upgraded `league/commonmark` (`2.10.15 => 2.11.5`) resolving `GHSA-3jp3-hwvj-8g9p` (`composer audit` returns 0 advisories).
+- **Local Migrations (`DEF-31`):** Applied all 11 additive 03B migrations (`2026_12_21_000001`..`2026_12_22_000005`) to local development database `absid_portal` (23/23 Ran).
+- **Announcements Lazy-Load Fix (`DEF-33`):** Added `$user->loadMissing('member.category')` in `Announcement::scopeVisibleTo()` preventing `LazyLoadingViolationException` for active members.
+- **News Author Filter (`DEF-34`):** Wired `whereHas('author', ...)` filtering in `PublicSiteController::newsIndex()` and added the Author input in `resources/views/public/news.blade.php`.
+- **Homepage Hero Fallbacks (`DEF-35`):** Replaced `??` with `!empty(...)` in `resources/views/public/home.blade.php` so blank hero settings safely fall back to default labels and routes.
+- **Revision Diffs, Image Scaling & Casts (`DEF-36`):** Guarded non-scalar revision fields in `history.blade.php` and `review.blade.php`, added `imagescale() === false` check in `GalleryImageService`, added `indexable`/`archived_at` model casts, and committed finalized Quill editor & mobile resources filter updates (`resources/js/editor.js`, `resources/views/public/resources.blade.php`, `public/build/*`).
+- **Verification:** Added regression test in `CmsWorkflowTest` — full suite **49 passed (724 assertions)**, clean Vite production build.
+
 ## [1.2.0] — 2026-12-20 (Audit 03A — Priority Security Hardening & Functional Integrity Completion)
 
 ### Security Hardening

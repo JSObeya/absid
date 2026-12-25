@@ -15,9 +15,12 @@ class Announcement extends Model
     {
         $audiences = ['public'];
         if ($user?->is_active) {
+            $user->loadMissing('member.category');
             if ($user->isActiveMember()) {
                 $audiences[] = 'members';
-                $audiences[] = $user->member->category->code;
+                if ($user->member?->category?->code) {
+                    $audiences[] = $user->member->category->code;
+                }
             } elseif (! $user->member && $user->hasRole('applicant')) {
                 $audiences[] = 'applicants';
             }

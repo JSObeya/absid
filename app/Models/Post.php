@@ -18,6 +18,7 @@ class Post extends Model
     {
         return [
             'is_featured' => 'boolean',
+            'indexable' => 'boolean',
             'expires_at' => 'datetime', 'published_at' => 'datetime',
         ];
     }

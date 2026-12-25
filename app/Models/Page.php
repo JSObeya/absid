@@ -19,6 +19,7 @@ class Page extends Model
             'expires_at' => 'datetime', 'published_at' => 'datetime',
             'scheduled_at' => 'datetime',
             'is_system_page' => 'boolean',
+            'indexable' => 'boolean',
         ];
     }
 

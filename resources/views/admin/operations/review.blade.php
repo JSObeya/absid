@@ -86,11 +86,12 @@
         @php($snapshot=json_decode($row->snapshot,true))
         <details><summary>Compare version {{ $row->version }} · {{ $row->decision }}</summary>
         @foreach($snapshot['after'] ?? [] as $field=>$value)
-            @if($value!==($snapshot['before'][$field]??null))
+            @php($beforeVal = $snapshot['before'][$field] ?? null)
+            @if($value !== $beforeVal)
             <div class="grid gap-2 break-words border-b py-2 md:grid-cols-3">
                 <strong>{{ str_replace('_',' ',$field) }}</strong>
-                <del>{{ $snapshot['before'][$field]??'—' }}</del>
-                <ins>{{ $value??'—' }}</ins>
+                <del>{{ is_scalar($beforeVal) ? $beforeVal : ($beforeVal === null ? '—' : json_encode($beforeVal)) }}</del>
+                <ins>{{ is_scalar($value) ? $value : ($value === null ? '—' : json_encode($value)) }}</ins>
             </div>
             @endif
         @endforeach

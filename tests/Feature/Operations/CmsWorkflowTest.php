@@ -3,8 +3,10 @@
 namespace Tests\Feature\Operations;
 
 use App\Http\Controllers\Admin\ResourceReviewController;
+use App\Models\Announcement;
 use App\Models\MediaItem;
 use App\Models\Page;
+use App\Models\Post;
 use App\Models\ResourceCategory;
 use App\Models\SystemSetting;
 use App\Models\TechnicalResource;
@@ -15,6 +17,7 @@ use App\Services\ReviewReminderService;
 use Database\Seeders\ProductionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -342,5 +345,104 @@ class CmsWorkflowTest extends TestCase
         $this->post($change('restore'), ['version' => 1])->assertRedirect();
         $this->assertSame('draft', $page->fresh()->status);
         $this->assertNull($page->fresh()->approved_by);
+    }
+
+    public function test_03b_bugfixes_news_author_filter_hero_empty_fallback_announcement_eager_load_and_array_revision_rendering(): void
+    {
+        $this->seed(ProductionSeeder::class);
+
+        // 1. News author filter returns only matching author's published posts
+        $authorA = User::factory()->create(['name' => 'Engr. Terlumun Solar', 'email_verified_at' => now()]);
+        $authorB = User::factory()->create(['name' => 'Dr. Ene Renewable', 'email_verified_at' => now()]);
+
+        Post::create([
+            'title' => 'Solar Inverter Safety Brief', 'slug' => 'solar-inverter-safety-brief',
+            'category' => 'news', 'body' => '<p>Body A</p>', 'status' => 'published',
+            'published_at' => now()->subHour(), 'author_id' => $authorA->id,
+        ]);
+        Post::create([
+            'title' => 'Battery Recycling Update', 'slug' => 'battery-recycling-update',
+            'category' => 'news', 'body' => '<p>Body B</p>', 'status' => 'published',
+            'published_at' => now()->subHour(), 'author_id' => $authorB->id,
+        ]);
+
+        $this->get(route('news.index', ['author' => 'Terlumun']))
+            ->assertOk()
+            ->assertSee('Solar Inverter Safety Brief')
+            ->assertDontSee('Battery Recycling Update');
+
+        // 2. Empty hero button strings / routes in saved site layout fall back cleanly instead of blank/crashing
+        SystemSetting::setValue('site_layout_live', [
+            'sections' => [0],
+            'menus' => [],
+            'headline' => '',
+            'hero' => [
+                'primary' => '',
+                'secondary' => '',
+                'primary_route' => '',
+                'secondary_route' => '',
+                'support' => '',
+            ],
+            'banners' => [],
+        ], 'cms', 'json', false);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Become a Member')
+            ->assertSee('Verify a Member');
+
+        // 3. Announcement::visibleTo() eager-loads member.category without triggering LazyLoadingViolationException
+        $memberUser = User::factory()->create(['email_verified_at' => now()]);
+        $memberUser->assignRole('member');
+        $pro = \App\Models\MembershipCategory::where('code', 'PRO')->firstOrFail();
+        $app = app(\App\Services\Workflow\ApplicationWorkflowService::class)->startApplication($memberUser, $pro, 'individual');
+        \App\Models\Member::create([
+            'user_id' => $memberUser->id,
+            'application_id' => $app->id,
+            'membership_category_id' => $pro->id,
+            'registration_number' => 'ABSID/PRO/2026/000777',
+            'applicant_type' => 'individual',
+            'display_name' => $memberUser->name,
+            'status' => \App\Enums\MembershipStatus::Active,
+            'registered_at' => now(),
+        ]);
+
+        Storage::fake('private');
+        Storage::disk('private')->put('notice-files/11111111-1111-1111-1111-111111111111.pdf', '%PDF-1.4 notice');
+        $notice = Announcement::create([
+            'title' => 'PRO Members Technical Directive',
+            'body' => 'Important PRO notice.',
+            'audience' => 'PRO',
+            'is_published' => true,
+            'published_at' => now()->subMinute(),
+        ]);
+        $notice->attachment = 'notice-files/11111111-1111-1111-1111-111111111111.pdf';
+        $notice->save();
+
+        // Fresh un-loaded User instance must NOT throw LazyLoadingViolationException
+        $freshMemberUser = User::findOrFail($memberUser->id);
+        $this->actingAs($freshMemberUser)
+            ->get(route('notice.file', $notice->id))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        // 4. Revision history renders non-scalar/array JSON attributes without htmlspecialchars TypeError
+        $admin = User::factory()->create(['email_verified_at' => now()]);
+        $admin->assignRole('super_admin');
+        $page = Page::where('slug', 'privacy-policy')->firstOrFail();
+        DB::table('content_revisions')->insert([
+            'kind' => 'pages',
+            'item_id' => $page->id,
+            'version' => 999,
+            'actor_id' => $admin->id,
+            'action' => 'test_array_field',
+            'comment' => 'Nested metadata check',
+            'before' => json_encode(['meta' => ['nested' => true]]),
+            'after' => json_encode(['meta' => ['nested' => false]]),
+            'created_at' => now(),
+        ]);
+        $this->actingAs($admin)->get(route('admin.cms.history', ['pages', $page]))
+            ->assertOk()
+            ->assertSee('Nested metadata check');
     }
 }

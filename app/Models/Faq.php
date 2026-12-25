@@ -10,6 +10,6 @@ class Faq extends Model
 
     protected function casts(): array
     {
-        return ['is_published' => 'boolean'];
+        return ['is_published' => 'boolean', 'archived_at' => 'datetime'];
     }
 }

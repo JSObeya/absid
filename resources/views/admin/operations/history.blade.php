@@ -87,8 +87,8 @@
             <div class="grid gap-4 py-4 md:grid-cols-2">
             @foreach(['before'=>'Previous','after'=>'Saved'] as $key => $label)
                 <div class="min-w-0"><strong>{{ $label }}</strong>
-                @foreach(json_decode($version->$key ?? '{}',true) as $field => $value)
-                    <p class="break-words"><b>{{ $field }}</b> {{ $value }}</p>
+                @foreach(json_decode($version->$key ?? '{}',true) ?? [] as $field => $value)
+                    <p class="break-words"><b>{{ $field }}</b> {{ is_scalar($value) ? $value : ($value === null ? '—' : json_encode($value)) }}</p>
                 @endforeach
                 </div>
             @endforeach

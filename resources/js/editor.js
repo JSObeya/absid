@@ -9,7 +9,7 @@ export function mount(field) {
     field.before(wrapper);
     const editor = new Quill(surface, {
         theme: 'snow',
-        formats: ['image','alt','table','header','bold','italic','underline','list','blockquote','link','code','code-block'],
+        formats: ['image','table','header','bold','italic','underline','list','blockquote','link','code','code-block'],
         modules: {
             table: true,
             toolbar: [[{header: [2,3,4,false]}],['bold','italic','underline'],
@@ -19,6 +19,12 @@ export function mount(field) {
     });
     editor.root.setAttribute('aria-label', field.name === 'answer' ? 'FAQ answer' : 'Content');
     editor.root.style.minHeight = '10rem';
+    editor.clipboard.addMatcher('IMG', (node, delta) => {
+        if (!/^\/media\/files\/[1-9]\d*$/.test(node.getAttribute('src') || '') || !node.alt.trim()) {
+            return new (Quill.import('delta'))();
+        }
+        return delta;
+    });
     editor.setContents(editor.clipboard.convert({html: field.value}), 'silent');
     field.hidden = true;
     field.required = false;

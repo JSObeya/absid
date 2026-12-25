@@ -17,6 +17,7 @@ class MediaItem extends Model
         return [
             'is_illustrative' => 'boolean',
             'is_published' => 'boolean',
+            'archived_at' => 'datetime',
         ];
     }
 

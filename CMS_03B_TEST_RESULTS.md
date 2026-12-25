@@ -29,6 +29,13 @@ Browser observations preceded the final permission and hero updates. No claim of
 
 Feature/Operations/CmsWorkflowTest covers dashboard restrictions, creation, duplicate slug, editorial correction and approval, delayed publication, idempotence, history, restoration, layout drafts, menu validation, media state, review versions, reminders, SEO, reports and notices. Feature/Audit/SecurityHardening03ATest covers authentication, finance, documents, membership, protected downloads, bookmarks and export samples. Feature/Audit/GapClosureVerificationTest covers integrated operations including explicit checklist approval. Existing Membership, Finance, Security, PublicSite, Auth and Operations suites ran with the full suite. Test count is independent of the specification’s 50 acceptance scenarios.
 
-## Latest run
+## Latest run (2026-12-25 Integrity Audit & Bugfix Pass)
 
-After banner scheduling, category controls, reviewer assignment filters and checklist configuration, all 44 tests passed with 627 assertions in 74.819 seconds. Vite completed in 8.81 seconds. All six 2026_12_21 migration entries were present in isolated MySQL. Browser checks predate these last additions.
+After applying all 11 additive 03B migrations to local `absid_portal` (23/23 Ran), upgrading `league/commonmark` (`2.10.15 => 2.11.5`, 0 Composer security advisories), and fixing the `Announcement::visibleTo()` lazy-load bug, `/news?author=` filter, empty hero button fallback, non-scalar revision diff rendering, `GalleryImageService` `imagescale()` guard, and missing model casts:
+- **`php artisan test`** (isolated MySQL `absid_portal_testing`): **49 passed, 0 failed, 0 risky (724 assertions)** in `94.16s`.
+- **`php -l`** across `app/`, `routes/`, `database/`, `tests/`, `config/`: **0 syntax errors**.
+- **`php artisan view:cache`:** Passed (`exit 0`).
+- **`composer validate --no-check-publish`:** Valid (`exit 0`).
+- **`composer audit --no-interaction`:** `No security vulnerability advisories found.`
+- **`npm run build`:** Passed (`16.68s`; `app-C9iIj1un.css` 80.78 kB / 14.95 kB gzip; `app-CeSOjyFA.js` 609.26 kB / 173.11 kB gzip; `editor-Bf5MyJFx.js` 204.79 kB / 61.26 kB gzip; `editor-Bf4bJ6eu.css` 24.23 kB / 3.61 kB gzip).
+- Interactive browser retest of the final 03B additions remains pending.

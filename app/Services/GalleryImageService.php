@@ -25,6 +25,9 @@ class GalleryImageService
                 if (!$image) throw $error();
                 foreach ([360,1080] as $width) {
                     $scaled=imagescale($image,min($width,$size[0]));
+                    if ($scaled === false) {
+                        throw $error();
+                    }
                     ob_start();
                     imagewebp($scaled,null,82);
                     $contents=ob_get_clean();
