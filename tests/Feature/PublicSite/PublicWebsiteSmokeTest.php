@@ -253,6 +253,42 @@ class PublicWebsiteSmokeTest extends TestCase
         $this->actingAs($applicant)->get(route('membership.apply'))->assertRedirect(route('member.application.form'));
         $this->actingAs($applicant)->get(route('member.application.form'))->assertRedirect(route('member.application.show', $app));
 
+        // Auto-save persists exact step & focused field, and reopening form resumes precisely there
+        $this->actingAs($applicant)
+            ->postJson(route('member.application.autosave', $app), [
+                '_official_form_fields' => '1',
+                'full_name' => 'Engr. Terfa Orkaa',
+                'phone' => '+2348030001122',
+                'state' => 'Benue',
+                'address' => '12 Gboko Road, Makurdi',
+                'referee_1_name' => 'Engr. Bem Akor',
+                'last_step' => 3,
+                'last_focused_field' => 'referee_1_name',
+            ])
+            ->assertOk()
+            ->assertJson([
+                'saved' => true,
+                'last_step' => 3,
+                'last_focused_field' => 'referee_1_name',
+            ]);
+
+        $this->actingAs($otherApplicant)
+            ->postJson(route('member.application.autosave', $app), ['last_step' => 2])
+            ->assertForbidden();
+
+        // Dashboard shows "Resume Application Form" with exact saved section, and opening form resumes at step 3 + referee_1_name
+        $this->actingAs($applicant)
+            ->get(route('member.dashboard'))
+            ->assertOk()
+            ->assertSee('Resume Application Form (C &amp; D. Interest &amp; Referees)', false);
+
+        $this->actingAs($applicant)
+            ->get(route('member.application.show', $app))
+            ->assertOk()
+            ->assertViewHas('initialStep', 3)
+            ->assertViewHas('lastFocusedField', 'referee_1_name')
+            ->assertSee('absidApplicationWizard', false);
+
         // Pre-filled PDF available to owner and admin, forbidden to other applicants
         $this->actingAs($applicant)->get(route('member.application.pdf', $app))->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->actingAs($otherApplicant)->get(route('member.application.pdf', $app))->assertForbidden();

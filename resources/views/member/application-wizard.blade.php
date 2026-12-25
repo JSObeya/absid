@@ -7,9 +7,19 @@
     $natureSelected = old('nature_of_work', is_array($profile?->nature_of_work) ? $profile->nature_of_work : []);
     $reasonsSelected = old('membership_reasons', is_array($profile?->membership_reasons) ? $profile->membership_reasons : []);
     $contribSelected = old('contribution_areas', is_array($profile?->contribution_areas) ? $profile->contribution_areas : []);
+    $wizardConfig = [
+        'initialStep' => $initialStep ?? 1,
+        'lastFocusedField' => $lastFocusedField ?? '',
+        'canEdit' => (bool) $canEdit,
+        'autosaveUrl' => route('member.application.autosave', $application),
+        'storageKey' => 'absid_app_draft_'.$application->id.'_u'.auth()->id(),
+        'serverSavedAtIso' => $profile?->last_saved_at?->toIso8601String() ?? '',
+        'initialSavedText' => $profile?->last_saved_at ? $profile->last_saved_at->timezone('Africa/Lagos')->format('d M Y, g:i A').' WAT' : '',
+        'stepLabels' => \App\Models\ApplicantProfile::FORM_STEP_LABELS,
+    ];
 @endphp
 
-<div x-data="{ step: 1 }" class="space-y-6">
+<div x-data="absidApplicationWizard(@js($wizardConfig))" class="space-y-6">
     {{-- Official ABSID Form Header Banner --}}
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -26,6 +36,19 @@
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+                @if($canEdit)
+                    <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold"
+                          :class="{
+                              'bg-emerald-50 text-[#14532D] dark:bg-emerald-950/50 dark:text-emerald-300': saveStatus === 'saved',
+                              'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300': saveStatus === 'saving' || saveStatus === 'offline',
+                              'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300': saveStatus === 'idle'
+                          }">
+                        <span x-show="saveStatus === 'saving'">Saving progress...</span>
+                        <span x-show="saveStatus === 'saved'" x-text="lastSavedText ? 'Auto-saved • ' + lastSavedText : 'Progress saved'"></span>
+                        <span x-show="saveStatus === 'offline'">Saved locally (syncs automatically)</span>
+                        <span x-show="saveStatus === 'idle'">Auto-save active</span>
+                    </span>
+                @endif
                 <a href="{{ route('member.application.pdf', $application) }}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
                     <i data-lucide="file-down" class="w-4 h-4 text-[#14532D] dark:text-emerald-400"></i>
                     Download Fillable / Printable PDF
@@ -33,19 +56,22 @@
             </div>
         </div>
 
+        <div x-show="resumedBanner" x-cloak class="rounded-xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 dark:text-emerald-200">
+            <span>
+                <strong>Resumed where you left off:</strong> <span x-text="currentStepLabel()"></span>
+                <template x-if="lastSavedText"><span> &bull; Last saved <span x-text="lastSavedText"></span></span></template>
+                <template x-if="resumedFromOffline"><span> &bull; Restored unsynced browser edits</span></template>
+            </span>
+            <button type="button" @click="resumedBanner = false" class="font-semibold underline">Dismiss</button>
+        </div>
+
         <p class="text-xs text-slate-600 dark:text-slate-400">
-            Complete the sections below directly online and click <strong>Submit Official Membership Application</strong>, or download the official A4 PDF form above to fill/sign and upload it in <strong>Step 4 (Upload Docs / Signed Form)</strong>. Fields marked <strong>*</strong> are required.
+            Your progress saves automatically as you type or switch sections, so you can leave anytime and return right where you left off. Fields marked <strong>*</strong> are required.
         </p>
 
         <div class="flex flex-wrap gap-2 text-xs font-semibold">
-            @foreach([
-                1 => 'A. Personal Info',
-                2 => 'B. Professional / Business',
-                3 => 'C & D. Interest & Referees',
-                4 => 'Upload Docs / Signed Form',
-                5 => 'E. Declaration & Submit',
-            ] as $num => $label)
-                <button type="button" @click="step = {{ $num }}"
+            @foreach(\App\Models\ApplicantProfile::FORM_STEP_LABELS as $num => $label)
+                <button type="button" @click="goToStep({{ $num }})"
                         :class="step === {{ $num }} ? 'bg-[#14532D] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
                         class="rounded-xl px-3.5 py-2 transition">
                     {{ $label }}
@@ -55,9 +81,12 @@
     </div>
 
     {{-- Sections A, B, C & D: Draft Save Form --}}
-    <form method="POST" action="{{ route('member.application.draft', $application) }}" enctype="multipart/form-data" class="space-y-6">
+    <form x-ref="draftForm" method="POST" action="{{ route('member.application.draft', $application) }}" enctype="multipart/form-data"
+          @focusin="trackFocus($event)" @input="onFieldChange($event)" @change="onFieldChange($event)" @submit="clearLocalDraft()" class="space-y-6">
         @csrf
         <input type="hidden" name="_official_form_fields" value="1">
+        <input type="hidden" name="last_step" :value="step">
+        <input type="hidden" name="last_focused_field" :value="lastFocusedField">
 
         {{-- SECTION A: PERSONAL INFORMATION --}}
         <div x-show="step === 1" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
@@ -156,7 +185,7 @@
             @if($canEdit)
                 <div class="flex flex-wrap justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                     <button type="submit" class="rounded-xl bg-slate-800 dark:bg-slate-700 text-white px-5 py-2.5 text-sm font-semibold">Save Draft</button>
-                    <button type="button" @click="step = 2" class="rounded-xl bg-[#14532D] text-white px-5 py-2.5 text-sm font-semibold">Next: Section B (Professional / Business) &rarr;</button>
+                    <button type="button" @click="goToStep(2)" class="rounded-xl bg-[#14532D] text-white px-5 py-2.5 text-sm font-semibold">Next: Section B (Professional / Business) &rarr;</button>
                 </div>
             @endif
         </div>
@@ -240,8 +269,11 @@
 
             @if($canEdit)
                 <div class="flex flex-wrap justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-                    <button type="submit" class="rounded-xl bg-slate-800 dark:bg-slate-700 text-white px-5 py-2.5 text-sm font-semibold">Save Draft</button>
-                    <button type="button" @click="step = 3" class="rounded-xl bg-[#14532D] text-white px-5 py-2.5 text-sm font-semibold">Next: Sections C &amp; D (Interest &amp; Referees) &rarr;</button>
+                    <div class="flex gap-2">
+                        <button type="button" @click="goToStep(1)" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold">&larr; Back</button>
+                        <button type="submit" class="rounded-xl bg-slate-800 dark:bg-slate-700 text-white px-5 py-2.5 text-sm font-semibold">Save Draft</button>
+                    </div>
+                    <button type="button" @click="goToStep(3)" class="rounded-xl bg-[#14532D] text-white px-5 py-2.5 text-sm font-semibold">Next: Sections C &amp; D (Interest &amp; Referees) &rarr;</button>
                 </div>
             @endif
         </div>
@@ -324,8 +356,11 @@
 
             @if($canEdit)
                 <div class="flex flex-wrap justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-                    <button type="submit" class="rounded-xl bg-slate-800 dark:bg-slate-700 text-white px-5 py-2.5 text-sm font-semibold">Save Draft</button>
-                    <button type="button" @click="step = 4" class="rounded-xl bg-[#14532D] text-white px-5 py-2.5 text-sm font-semibold">Next: Upload Docs / Signed Form &rarr;</button>
+                    <div class="flex gap-2">
+                        <button type="button" @click="goToStep(2)" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold">&larr; Back</button>
+                        <button type="submit" class="rounded-xl bg-slate-800 dark:bg-slate-700 text-white px-5 py-2.5 text-sm font-semibold">Save Draft</button>
+                    </div>
+                    <button type="button" @click="goToStep(4)" class="rounded-xl bg-[#14532D] text-white px-5 py-2.5 text-sm font-semibold">Next: Upload Docs / Signed Form &rarr;</button>
                 </div>
             @endif
         </div>
@@ -389,8 +424,9 @@
             @endforelse
         </div>
 
-        <div class="flex justify-end pt-2">
-            <button type="button" @click="step = 5" class="rounded-xl bg-[#14532D] text-white px-5 py-2.5 text-sm font-semibold">Next: Section E (Declaration &amp; Submit) &rarr;</button>
+        <div class="flex flex-wrap justify-between gap-3 pt-2">
+            <button type="button" @click="goToStep(3)" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold">&larr; Back: Interest &amp; Referees</button>
+            <button type="button" @click="goToStep(5)" class="rounded-xl bg-[#14532D] text-white px-5 py-2.5 text-sm font-semibold">Next: Section E (Declaration &amp; Submit) &rarr;</button>
         </div>
     </div>
 
@@ -410,7 +446,7 @@
         </blockquote>
 
         @if($canEdit)
-            <form method="POST" action="{{ route('member.application.submit', $application) }}" class="space-y-3">
+            <form method="POST" action="{{ route('member.application.submit', $application) }}" @submit="clearLocalDraft()" class="space-y-3">
                 @csrf
                 <label class="flex items-start gap-2.5 text-sm">
                     <input type="checkbox" name="declaration_accepted" value="1" required class="mt-1 text-[#14532D]">

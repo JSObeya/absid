@@ -51,6 +51,14 @@ class ApplicantProfile extends Model
         'Other',
     ];
 
+    public const FORM_STEP_LABELS = [
+        1 => 'A. Personal Info',
+        2 => 'B. Professional / Business',
+        3 => 'C & D. Interest & Referees',
+        4 => 'Upload Docs / Signed Form',
+        5 => 'E. Declaration & Submit',
+    ];
+
     public const OFFICIAL_DECLARATION_TEXT = 'I declare that the information supplied in this application is, to the best of my knowledge, true and accurate. If admitted, I shall not establish, register, promote, finance, operate or participate in any parallel or competing association or union seeking to represent similar vision, mission or objectives within the State. I agree to abide by the Constitution, regulations, professional standards and lawful decisions of ABSID, and to fulfil applicable membership obligations, including disciplinary actions, approved dues and levies.';
 
     protected $fillable = [
@@ -66,6 +74,7 @@ class ApplicantProfile extends Model
         'referee_1_name', 'referee_1_org_position', 'referee_1_phone',
         'referee_2_name', 'referee_2_org_position', 'referee_2_phone',
         'cac_registration_number', 'photo_path',
+        'last_step', 'last_focused_field', 'last_saved_at',
     ];
 
     protected function casts(): array
@@ -75,6 +84,8 @@ class ApplicantProfile extends Model
             'nature_of_work' => 'array',
             'membership_reasons' => 'array',
             'contribution_areas' => 'array',
+            'last_step' => 'integer',
+            'last_saved_at' => 'datetime',
         ];
     }
 

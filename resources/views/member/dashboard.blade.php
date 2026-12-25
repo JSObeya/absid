@@ -34,8 +34,13 @@
                 </div>
                 <div class="flex flex-wrap gap-2">
                     @if($application->status->isEditableByApplicant() && $application->form_issued_at)
+                        @php
+                            $resumeStep = (int) ($application->profile?->last_step ?? 1);
+                            $resumeStepLabel = \App\Models\ApplicantProfile::FORM_STEP_LABELS[$resumeStep] ?? 'A. Personal Info';
+                            $hasSavedProgress = $application->profile?->last_saved_at !== null || $resumeStep > 1;
+                        @endphp
                         <a href="{{ route('member.application.show', $application) }}" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white px-4 py-2.5 text-sm font-semibold transition">
-                            Open Official Application Form
+                            {{ $hasSavedProgress ? 'Resume Application Form ('.$resumeStepLabel.')' : 'Open Official Application Form' }}
                         </a>
                     @elseif($application->form_issued_at)
                         <a href="{{ route('member.application.show', $application) }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold">

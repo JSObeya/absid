@@ -119,10 +119,18 @@ class MemberPortalController extends Controller
                 ->with('warning', 'Your official application form has not been issued yet. It becomes available after application fee verification and authorization by the General Secretary.');
         }
 
+        $requestedStep = (int) $request->query('step', 0);
+        $savedStep = (int) ($application->profile?->last_step ?? 1);
+        $initialStep = ($requestedStep >= 1 && $requestedStep <= 5)
+            ? $requestedStep
+            : (($savedStep >= 1 && $savedStep <= 5) ? $savedStep : 1);
+
         return view('member.application-wizard', [
             'application' => $application,
             'profile' => $application->profile,
             'canEdit' => $request->user()->can('editForm', $application),
+            'initialStep' => $initialStep,
+            'lastFocusedField' => $application->profile?->last_focused_field,
         ]);
     }
 
@@ -139,7 +147,59 @@ class MemberPortalController extends Controller
     {
         abort_unless($request->user()->can('editForm', $application), 403);
 
-        $validated = $request->validate([
+        [$profileData, $applicantType] = $this->extractValidatedDraftData($request, true);
+
+        if ($request->hasFile('photo')) {
+            try {
+                $stored = $this->privateFiles->store($request->file('photo'), "applications/{$application->id}/photos", ['image/jpeg', 'image/png'], 2048);
+                $profileData['photo_path'] = $stored['path'];
+            } catch (\InvalidArgumentException $e) {
+                return back()->withErrors(['photo' => $e->getMessage()])->withInput();
+            }
+        }
+
+        try {
+            $this->workflow->saveDraft($application, $profileData, $request->user(), $applicantType);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $step = (int) ($profileData['last_step'] ?? 1);
+
+        return redirect()
+            ->route('member.application.show', ['application' => $application, 'step' => $step])
+            ->with('success', 'Application progress saved. You can leave and return anytime to continue right where you left off.');
+    }
+
+    public function autosaveApplicationDraft(Request $request, Application $application): \Illuminate\Http\JsonResponse
+    {
+        abort_unless($request->user()->can('editForm', $application), 403);
+
+        [$profileData, $applicantType] = $this->extractValidatedDraftData($request, false);
+
+        try {
+            $updated = $this->workflow->saveDraft($application, $profileData, $request->user(), $applicantType);
+        } catch (WorkflowException $e) {
+            return response()->json(['saved' => false, 'message' => $e->getMessage()], 409);
+        }
+
+        $savedAt = $updated->profile?->last_saved_at ?? now();
+
+        return response()->json([
+            'saved' => true,
+            'last_step' => (int) ($updated->profile?->last_step ?? 1),
+            'last_focused_field' => $updated->profile?->last_focused_field,
+            'saved_at' => $savedAt->timezone('Africa/Lagos')->format('d M Y, g:i A').' WAT',
+            'saved_at_iso' => $savedAt->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: ?string}
+     */
+    private function extractValidatedDraftData(Request $request, bool $includePhoto): array
+    {
+        $rules = [
             'applicant_type' => ['nullable', 'in:individual,business'],
             'full_name' => ['nullable', 'string', 'max:150'],
             'business_name' => ['nullable', 'string', 'max:180'],
@@ -183,8 +243,15 @@ class MemberPortalController extends Controller
             'referee_2_org_position' => ['nullable', 'string', 'max:180'],
             'referee_2_phone' => ['nullable', 'string', 'max:40'],
             'cac_registration_number' => ['nullable', 'string', 'max:80'],
-            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'],
-        ]);
+            'last_step' => ['nullable', 'integer', 'between:1,5'],
+            'last_focused_field' => ['nullable', 'string', 'max:80', 'regex:/^[a-zA-Z0-9_\[\]]*$/'],
+        ];
+
+        if ($includePhoto) {
+            $rules['photo'] = ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'];
+        }
+
+        $validated = $request->validate($rules);
 
         $profileData = collect($validated)->except(['applicant_type', 'photo'])->all();
         if ($request->boolean('_official_form_fields')) {
@@ -192,23 +259,12 @@ class MemberPortalController extends Controller
             $profileData['membership_reasons'] = array_values($validated['membership_reasons'] ?? []);
             $profileData['contribution_areas'] = array_values($validated['contribution_areas'] ?? []);
         }
-
-        if ($request->hasFile('photo')) {
-            try {
-                $stored = $this->privateFiles->store($request->file('photo'), "applications/{$application->id}/photos", ['image/jpeg', 'image/png'], 2048);
-                $profileData['photo_path'] = $stored['path'];
-            } catch (\InvalidArgumentException $e) {
-                return back()->withErrors(['photo' => $e->getMessage()])->withInput();
-            }
+        if (isset($validated['last_step'])) {
+            $profileData['last_step'] = (int) $validated['last_step'];
         }
+        $profileData['last_saved_at'] = now();
 
-        try {
-            $this->workflow->saveDraft($application, $profileData, $request->user(), $validated['applicant_type'] ?? null);
-        } catch (WorkflowException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-
-        return back()->with('success', 'Application draft saved successfully.');
+        return [$profileData, $validated['applicant_type'] ?? null];
     }
 
     public function uploadDocument(Request $request, Application $application): RedirectResponse
@@ -243,7 +299,15 @@ class MemberPortalController extends Controller
             'document_type' => $doc->document_type,
         ], $request->user());
 
-        return back()->with('success', 'Supporting document uploaded securely to private storage.');
+        $application->profile?->update([
+            'last_step' => 4,
+            'last_focused_field' => 'document_type',
+            'last_saved_at' => now(),
+        ]);
+
+        return redirect()
+            ->route('member.application.show', ['application' => $application, 'step' => 4])
+            ->with('success', 'Supporting document uploaded securely to private storage.');
     }
 
     public function deleteDocument(Request $request, Application $application, ApplicationDocument $document): RedirectResponse
@@ -253,7 +317,14 @@ class MemberPortalController extends Controller
         $this->privateFiles->deleteIfExists($document->storage_path);
         $document->delete();
 
-        return back()->with('success', 'Document removed.');
+        $application->profile?->update([
+            'last_step' => 4,
+            'last_saved_at' => now(),
+        ]);
+
+        return redirect()
+            ->route('member.application.show', ['application' => $application, 'step' => 4])
+            ->with('success', 'Document removed.');
     }
 
     public function submitApplication(Request $request, Application $application): RedirectResponse

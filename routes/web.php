@@ -143,6 +143,8 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa'])->group(function ()
         Route::get('/application/{application}', [MemberPortalController::class, 'showApplicationForm'])->name('application.show');
         Route::get('/application/{application}/form.pdf', [MemberPortalController::class, 'downloadApplicationFormPdf'])->name('application.pdf');
         Route::post('/application/{application}/draft', [MemberPortalController::class, 'saveApplicationDraft'])->name('application.draft');
+        Route::post('/application/{application}/autosave', [MemberPortalController::class, 'autosaveApplicationDraft'])
+            ->middleware('throttle:60,1')->name('application.autosave');
         Route::post('/application/{application}/documents', [MemberPortalController::class, 'uploadDocument'])->name('application.documents.upload');
         Route::delete('/application/{application}/documents/{document}', [MemberPortalController::class, 'deleteDocument'])->name('application.documents.delete');
         Route::post('/application/{application}/submit', [MemberPortalController::class, 'submitApplication'])->name('application.submit');
