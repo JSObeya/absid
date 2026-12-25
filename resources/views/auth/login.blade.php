@@ -5,9 +5,7 @@
 <div class="max-w-md mx-auto px-4 py-14">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
         <div class="text-center mb-6">
-            <div class="mx-auto h-12 w-12 rounded-xl bg-[#14532D] text-[#FACC15] flex items-center justify-center mb-3">
-                <i data-lucide="log-in" class="w-6 h-6"></i>
-            </div>
+            <img src="{{ $absidBrand['logo_url'] }}" alt="ABSID Official Logo" class="mx-auto h-16 w-16 object-contain mb-3">
             <h1 class="text-2xl font-bold text-[#0F172A]">Sign In to ABSID Portal</h1>
             <p class="text-sm text-slate-600 mt-1">Access your application tracker, member dashboard, or administrative workspace.</p>
         </div>

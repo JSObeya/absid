@@ -25,8 +25,19 @@
 {{-- FRONT SIDE (ID-1: 85.60mm x 53.98mm) --}}
 <div class="card">
     <div class="front-header">
-        <div class="title">ABSID MEMBERSHIP ID CARD</div>
-        <div class="sub">{{ $orgName }}</div>
+        <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+                @if(!empty($logoDataUri))
+                    <td style="width: 24pt; vertical-align: middle; padding-right: 5pt;">
+                        <img src="{{ $logoDataUri }}" alt="ABSID Logo" style="width: 22pt; height: 22pt;">
+                    </td>
+                @endif
+                <td style="vertical-align: middle;">
+                    <div class="title">ABSID MEMBERSHIP ID CARD</div>
+                    <div class="sub">{{ $orgName }}</div>
+                </td>
+            </tr>
+        </table>
     </div>
     <div class="front-body">
         <table style="width: 100%; border-collapse: collapse;">

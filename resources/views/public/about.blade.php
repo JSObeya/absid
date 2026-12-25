@@ -4,10 +4,10 @@
 @section('content')
 <div class="bg-[#0F172A] text-white py-14">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <span class="text-xs font-bold uppercase tracking-wider text-[#FACC15]">About the Association</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-[#FACC15]">A Professional, Non-Profit and Non-Partisan Association</span>
         <h1 class="text-3xl sm:text-4xl font-extrabold mt-2">Association of Benue Solar Installers and Dealers (ABSID)</h1>
         <p class="text-slate-300 mt-3 max-w-3xl text-base leading-relaxed">
-            A professional, non-profit, and non-partisan body uniting solar-energy practitioners and businesses for technical excellence, safety compliance, and sustainable renewable-energy access.
+            Vision, Mission, Objectives and Membership Criteria of the Association — uniting solar-energy practitioners and businesses for capacity building, technical standards advancement, and responsible industry growth.
         </p>
     </div>
 </div>
@@ -15,17 +15,17 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-7">
-            <h2 class="text-lg font-bold text-[#14532D] mb-2">Vision</h2>
+            <h2 class="text-lg font-bold text-[#14532D] mb-2">A. Vision</h2>
             <p class="text-slate-700 leading-relaxed">{{ $vision }}</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-7">
-            <h2 class="text-lg font-bold text-[#14532D] mb-2">Mission</h2>
+            <h2 class="text-lg font-bold text-[#14532D] mb-2">B. Mission</h2>
             <p class="text-slate-700 leading-relaxed">{{ $mission }}</p>
         </div>
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200 p-8">
-        <h2 class="text-2xl font-bold text-[#0F172A] mb-6">Official Objectives</h2>
+        <h2 class="text-2xl font-bold text-[#0F172A] mb-6">C. Objectives</h2>
         <ol class="space-y-4">
             @foreach($objectives as $idx => $obj)
                 <li class="flex items-start gap-3.5">

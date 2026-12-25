@@ -222,6 +222,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/directory/{listing}/moderate', [MemberAndDocumentAdminController::class, 'moderateDirectory'])->name('directory.moderate');
 
         Route::get('/certificates', [MemberAndDocumentAdminController::class, 'certificatesIndex'])->name('certificates.index');
+        Route::get('/certificates/letterhead/preview', [MemberAndDocumentAdminController::class, 'previewLetterhead'])->name('certificates.letterhead');
         Route::post('/certificates/templates/{template}/approve', [MemberAndDocumentAdminController::class, 'approveTemplate'])->name('certificates.templates.approve');
         Route::post('/certificates/signatories', [MemberAndDocumentAdminController::class, 'storeSignatory'])->name('certificates.signatories.store');
         Route::post('/certificates/signatories/{signatory}/update', [MemberAndDocumentAdminController::class, 'updateSignatory'])->name('certificates.signatories.update');

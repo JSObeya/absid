@@ -31,10 +31,16 @@ echo "==> [4/7] Running database migrations..."
 echo "==> [5/7] Syncing public_html assets and secure entry bridge..."
 rm -rf "${PUBLIC_HTML}/build"
 cp -r "${APP_DIR}/public/build" "${PUBLIC_HTML}/build"
+if [ -d "${APP_DIR}/public/images" ]; then
+    rm -rf "${PUBLIC_HTML}/images"
+    cp -r "${APP_DIR}/public/images" "${PUBLIC_HTML}/images"
+fi
 cp "${APP_DIR}/deploy/hostinger/index.php" "${PUBLIC_HTML}/index.php"
 cp "${APP_DIR}/public/.htaccess" "${PUBLIC_HTML}/.htaccess"
 cp "${APP_DIR}/public/robots.txt" "${PUBLIC_HTML}/robots.txt"
 [ -f "${APP_DIR}/public/favicon.ico" ] && cp "${APP_DIR}/public/favicon.ico" "${PUBLIC_HTML}/favicon.ico" || true
+[ -f "${APP_DIR}/public/favicon-32x32.png" ] && cp "${APP_DIR}/public/favicon-32x32.png" "${PUBLIC_HTML}/favicon-32x32.png" || true
+[ -f "${APP_DIR}/public/apple-touch-icon.png" ] && cp "${APP_DIR}/public/apple-touch-icon.png" "${PUBLIC_HTML}/apple-touch-icon.png" || true
 ln -sfn "${APP_DIR}/storage/app/public" "${PUBLIC_HTML}/storage"
 chmod -R ug+rwx "${APP_DIR}/storage" "${APP_DIR}/bootstrap/cache"
 

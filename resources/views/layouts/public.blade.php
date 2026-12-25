@@ -28,6 +28,9 @@
     <meta property="og:description" content="@yield('meta_description', e($defaultDescription))">
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ url()->current() }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -51,11 +54,15 @@
     {{-- Top Utility Bar --}}
     <div class="bg-[#0F172A] text-slate-200 text-xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-4">
+            <div class="flex items-center gap-3 flex-wrap">
                 <span class="font-medium text-slate-300">Association of Benue Solar Installers and Dealers (ABSID)</span>
                 @if($absidBrand['contact_approved'] && $absidBrand['contact_email'])
-                    <span class="hidden sm:inline text-slate-400">|</span>
+                    <span class="hidden sm:inline text-slate-500">|</span>
                     <a href="mailto:{{ $absidBrand['contact_email'] }}" class="hidden sm:inline hover:text-[#FACC15] transition">{{ $absidBrand['contact_email'] }}</a>
+                @endif
+                @if($absidBrand['contact_approved'] && $absidBrand['contact_phone'])
+                    <span class="hidden md:inline text-slate-500">|</span>
+                    <span class="hidden md:inline text-slate-300">{{ $absidBrand['contact_phone'] }}</span>
                 @endif
             </div>
             <div class="flex items-center gap-4">
@@ -79,13 +86,7 @@
         <nav aria-label="Main navigation" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex h-16 items-center justify-between gap-4">
                 <a href="{{ route('home') }}" class="flex items-center gap-3 group shrink-0">
-                    @if(!empty($absidBrand['logo_path']))
-                        <img src="{{ asset('storage/'.$absidBrand['logo_path']) }}" alt="ABSID Official Logo" class="h-10 w-auto object-contain">
-                    @else
-                        <div class="h-10 w-10 rounded-xl bg-[#14532D] text-white flex items-center justify-center shadow-sm group-hover:bg-[#16A34A] transition">
-                            <i data-lucide="sun" class="w-5 h-5 text-[#FACC15]"></i>
-                        </div>
-                    @endif
+                    <img src="{{ $absidBrand['logo_url'] }}" alt="ABSID Official Logo" class="h-11 w-11 object-contain rounded-full">
                     <div>
                         <span class="block text-base font-extrabold tracking-tight text-[#0F172A] leading-tight">ABSID</span>
                         <span class="block text-[11px] font-medium text-slate-500 leading-tight hidden sm:block">Benue Solar Installers &amp; Dealers</span>
@@ -207,11 +208,12 @@
     <footer class="bg-[#0F172A] text-slate-300 border-t border-slate-800 mt-16">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div>
-                <div class="flex items-center gap-2.5 mb-4">
-                    <div class="h-9 w-9 rounded-lg bg-[#14532D] flex items-center justify-center">
-                        <i data-lucide="sun" class="w-5 h-5 text-[#FACC15]"></i>
+                <div class="flex items-center gap-3 mb-4">
+                    <img src="{{ $absidBrand['logo_url'] }}" alt="ABSID Official Logo" class="h-11 w-11 object-contain rounded-full bg-white/5 p-0.5">
+                    <div>
+                        <span class="block text-lg font-extrabold text-white tracking-tight leading-tight">ABSID</span>
+                        <span class="block text-[11px] text-slate-400">A Professional, Non-Profit &amp; Non-Partisan Association</span>
                     </div>
-                    <span class="text-lg font-extrabold text-white tracking-tight">ABSID</span>
                 </div>
                 <p class="text-sm text-slate-400 leading-relaxed">
                     Association of Benue Solar Installers and Dealers — a professional, non-profit, and non-partisan association advancing technical standards and sustainable solar adoption.

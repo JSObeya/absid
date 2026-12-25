@@ -305,6 +305,14 @@ class MemberAndDocumentAdminController extends Controller
             ->stream($certificate->certificate_number.'.pdf');
     }
 
+    public function previewLetterhead(Request $request)
+    {
+        abort_unless($request->user()->can('certificates.issue') || $request->user()->can('certificates.approve_templates'), 403);
+
+        return $this->certificates->generateLetterheadTemplatePdf()
+            ->stream('absid-official-letterhead.pdf');
+    }
+
     public function issueDocuments(Request $request, Member $member): RedirectResponse
     {
         abort_unless($request->user()->can('certificates.issue'), 403);

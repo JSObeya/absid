@@ -5,10 +5,13 @@
 <div class="max-w-lg mx-auto px-4 py-12">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
         <div class="mb-6">
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-[#14532D] px-3 py-1 text-xs font-semibold">
-                Step 1 of 7 &bull; Account Creation
-            </span>
-            <h1 class="text-2xl font-bold text-[#0F172A] mt-3">Create Your ABSID Portal Account</h1>
+            <div class="flex items-center gap-3 mb-3">
+                <img src="{{ $absidBrand['logo_url'] }}" alt="ABSID Official Logo" class="h-12 w-12 object-contain shrink-0">
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-[#14532D] px-3 py-1 text-xs font-semibold">
+                    Step 1 of 7 &bull; Account Creation
+                </span>
+            </div>
+            <h1 class="text-2xl font-bold text-[#0F172A]">Create Your ABSID Portal Account</h1>
             <p class="text-sm text-slate-600 mt-1">
                 Register your account to select your membership category (Professional or Associate) and track your application.
             </p>

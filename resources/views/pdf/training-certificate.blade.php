@@ -15,6 +15,9 @@
 </head>
 <body>
 <div class="box">
+    @if(!empty($logoDataUri))
+        <img src="{{ $logoDataUri }}" alt="ABSID Logo" style="height: 56px; margin-bottom: 8px;"><br>
+    @endif
     <div class="org">{{ $orgName }}</div>
     <div class="title">CERTIFICATE OF TRAINING PARTICIPATION</div>
     <p>This certifies that</p>

@@ -6,6 +6,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Portal Dashboard — ABSID')</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -38,9 +41,7 @@
                class="fixed inset-y-0 left-0 z-50 w-68 bg-[#0F172A] text-slate-200 flex flex-col transition-transform duration-200 lg:static lg:inset-auto shrink-0">
             <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800">
                 <a href="{{ route('home') }}" class="flex items-center gap-2.5">
-                    <div class="h-8 w-8 rounded-lg bg-[#14532D] flex items-center justify-center">
-                        <i data-lucide="sun" class="w-4 h-4 text-[#FACC15]"></i>
-                    </div>
+                    <img src="{{ $absidBrand['logo_url'] }}" alt="ABSID Official Logo" class="h-9 w-9 object-contain rounded-full shrink-0">
                     <div>
                         <span class="block text-sm font-extrabold text-white tracking-tight">ABSID Portal</span>
                         <span class="block text-[10px] uppercase tracking-wider text-emerald-400">

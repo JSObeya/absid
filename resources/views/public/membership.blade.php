@@ -5,10 +5,10 @@
 <div class="bg-[#0F172A] text-white py-14">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-[#FACC15]">Join ABSID</span>
-            <h1 class="text-3xl sm:text-4xl font-extrabold mt-2">Membership Categories, Eligibility &amp; Fees</h1>
+            <span class="text-xs font-bold uppercase tracking-wider text-[#FACC15]">Membership &amp; Registration</span>
+            <h1 class="text-3xl sm:text-4xl font-extrabold mt-2">Membership Categories, Eligibility &amp; Registration Procedure</h1>
             <p class="text-slate-300 mt-2 max-w-2xl text-sm sm:text-base">
-                Open to individuals and business entities engaged in or connected with solar and renewable-energy products and services in Nigeria, without bias to tribal or religious affiliation.
+                Membership shall be open to individuals and business entities actively engaged in, professionally connected with, or demonstrably interested in solar and renewable-energy products and services in Nigeria, subject to the requirements of the ABSID Constitution.
             </p>
         </div>
         <a href="{{ route('register') }}" class="shrink-0 inline-flex items-center gap-2 rounded-xl bg-[#16A34A] hover:bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white transition">
@@ -18,6 +18,29 @@
 </div>
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+    {{-- Official Eligibility & Admission Procedure (Authoritative ABSID Document) --}}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-7 shadow-xs">
+            <h2 class="text-xl font-bold text-[#0F172A] mb-4">Eligibility</h2>
+            <ol class="space-y-3 text-sm text-slate-700 leading-relaxed list-decimal pl-5">
+                <li>Membership shall be open to individuals and business entities actively engaged in, professionally connected with, or demonstrably interested in solar and renewable-energy products and services in Nigeria, subject to the requirements of this Constitution.</li>
+                <li>An applicant seeking Professional Membership shall demonstrate relevant engagement in the solar or renewable-energy sector and provide such evidence of business, professional practice, training or sector involvement as the Association may reasonably require. Associate and Honorary Membership shall be subject to the requirements applicable to their respective categories.</li>
+                <li>An applicant must be of good character and shall be subject to the admission and disciplinary provisions of this Constitution.</li>
+            </ol>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-7 shadow-xs">
+            <h2 class="text-xl font-bold text-[#0F172A] mb-4">Admission and Registration Procedure</h2>
+            <ol class="space-y-3 text-sm text-slate-700 leading-relaxed list-decimal pl-5">
+                <li><strong>Application Form:</strong> An intending member shall obtain an official Application Form from the General Secretary upon payment of a non-refundable application fee specified for their category (Professional Member: ₦2,000.00; Associate Member: ₦3,000.00; Honorary Member: ₦5,000.00).</li>
+                <li><strong>Endorsement:</strong> The completed application form must be duly endorsed and signed by any two (2) members of the executive council, and reviewed upon submission by the executive council for approval.</li>
+                <li><strong>Registration Fee:</strong> Upon approval, the applicant shall pay a one-time Registration Fee of Ten Thousand Naira (₦10,000.00) for all membership categories.</li>
+            </ol>
+            <p class="mt-4 pt-3 border-t border-slate-100 text-sm text-slate-700">
+                <strong>Documentation:</strong> Every fully registered member shall be issued an official Registration Number, Certificate of Membership, and Identification Card.
+            </p>
+        </div>
+    </div>
+
     {{-- Official Fee Schedule Table --}}
     <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         <div class="p-6 border-b border-slate-200">

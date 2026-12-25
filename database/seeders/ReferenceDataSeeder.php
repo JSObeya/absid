@@ -42,12 +42,12 @@ class ReferenceDataSeeder extends Seeder
                 'Foster better relationships among all players in the Solar industry and the general public.',
             ], 'json', true],
 
-            // Unconfirmed Contact Details (blank by default; hidden publicly until configured & approved)
-            ['contact', 'contact_address', '', 'string', true],
-            ['contact', 'contact_email', '', 'string', true],
-            ['contact', 'contact_phone', '', 'string', true],
+            // Official Contact Details (extracted from official ABSID letterhead)
+            ['contact', 'contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State', 'string', true],
+            ['contact', 'contact_email', 'absedi.ng@gmail.com', 'string', true],
+            ['contact', 'contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959', 'string', true],
             ['contact', 'contact_hours', '', 'string', true],
-            ['contact', 'contact_approved', false, 'boolean', true],
+            ['contact', 'contact_approved', true, 'boolean', true],
 
             // Branding (provisional renewable-energy palette)
             ['branding', 'brand_primary_color', '#14532D', 'string', true],

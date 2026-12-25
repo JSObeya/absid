@@ -369,6 +369,13 @@
         @endforeach
         </div>
     @endif
+    @if($sectionId===16 && $absidBrand['contact_approved'])
+        <div class="mt-3 grid gap-3 sm:grid-cols-3 text-sm text-slate-700">
+            @if($absidBrand['contact_address'])<div class="rounded-xl border border-slate-200 bg-white p-4"><strong class="block text-xs uppercase text-[#14532D] mb-1">Office Address</strong>{{ $absidBrand['contact_address'] }}</div>@endif
+            @if($absidBrand['contact_phone'])<div class="rounded-xl border border-slate-200 bg-white p-4"><strong class="block text-xs uppercase text-[#14532D] mb-1">Telephone</strong>{{ $absidBrand['contact_phone'] }}</div>@endif
+            @if($absidBrand['contact_email'])<div class="rounded-xl border border-slate-200 bg-white p-4"><strong class="block text-xs uppercase text-[#14532D] mb-1">Email</strong><a class="underline text-[#14532D]" href="mailto:{{ $absidBrand['contact_email'] }}">{{ $absidBrand['contact_email'] }}</a></div>@endif
+        </div>
+    @endif
 </section>
 @break
 @endswitch

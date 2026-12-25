@@ -326,7 +326,10 @@ class CertificateService
             'verifyUrl' => $verifyUrl,
             'signatories' => $signatories,
             'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
-            'logoDataUri' => $this->publicImageToDataUri(SystemSetting::getValue('brand_logo_path')),
+            'logoDataUri' => $this->resolveOfficialLogoDataUri(),
+            'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
+            'contactPhone' => SystemSetting::getValue('contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959'),
+            'contactEmail' => SystemSetting::getValue('contact_email', 'absedi.ng@gmail.com'),
         ])->setPaper('a4', 'landscape');
 
         return $pdf;
@@ -346,11 +349,12 @@ class CertificateService
             'verifyUrl' => $verifyUrl,
             'photoDataUri' => $this->privateImageToDataUri($card->member->application?->profile?->photo_path),
             'signatureDataUri' => $this->privateImageToDataUri($card->snapshot['signatory_signature_path'] ?? null),
-            'logoDataUri' => $this->publicImageToDataUri(SystemSetting::getValue('brand_logo_path')),
+            'logoDataUri' => $this->resolveOfficialLogoDataUri(),
             'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
-            'contactApproved' => (bool) SystemSetting::getValue('contact_approved', false),
-            'contactEmail' => SystemSetting::getValue('contact_email', ''),
-            'contactPhone' => SystemSetting::getValue('contact_phone', ''),
+            'contactApproved' => (bool) SystemSetting::getValue('contact_approved', true),
+            'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
+            'contactEmail' => SystemSetting::getValue('contact_email', 'absedi.ng@gmail.com'),
+            'contactPhone' => SystemSetting::getValue('contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959'),
         ])->setPaper([0, 0, 242.65, 153.01], 'portrait');
 
         return $pdf;
@@ -468,6 +472,46 @@ SVG;
         }
         $bytes = Storage::disk('private')->get($path);
         $mime = Storage::disk('private')->mimeType($path) ?: 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode($bytes);
+    }
+
+    public function resolveOfficialLogoDataUri(): ?string
+    {
+        $uploaded = $this->publicImageToDataUri(SystemSetting::getValue('brand_logo_path'));
+        if ($uploaded) {
+            return $uploaded;
+        }
+
+        return $this->localAssetToDataUri(public_path('images/absid-logo.png'), 'image/png');
+    }
+
+    public function resolveOfficialLetterheadDataUri(): ?string
+    {
+        return $this->localAssetToDataUri(public_path('images/absid-letterhead.jpg'), 'image/jpeg');
+    }
+
+    public function generateLetterheadTemplatePdf()
+    {
+        return Pdf::loadView('pdf.letterhead-template', [
+            'letterheadDataUri' => $this->resolveOfficialLetterheadDataUri(),
+            'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+            'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
+            'contactPhone' => SystemSetting::getValue('contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959'),
+            'contactEmail' => SystemSetting::getValue('contact_email', 'absedi.ng@gmail.com'),
+        ])->setPaper('a4', 'portrait');
+    }
+
+    private function localAssetToDataUri(string $absolutePath, string $mime): ?string
+    {
+        if (! is_file($absolutePath)) {
+            return null;
+        }
+
+        $bytes = file_get_contents($absolutePath);
+        if ($bytes === false) {
+            return null;
+        }
 
         return 'data:'.$mime.';base64,'.base64_encode($bytes);
     }

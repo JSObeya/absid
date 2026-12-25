@@ -59,6 +59,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('*', function ($view) {
+            $logoPath = (string) SystemSetting::getValue('brand_logo_path', '');
             $sharedBranding = [
                 'org_full_name' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
                 'org_short_name' => SystemSetting::getValue('org_short_name', 'ABSID'),
@@ -66,11 +67,12 @@ class AppServiceProvider extends ServiceProvider
                 'secondary_color' => SystemSetting::getValue('brand_secondary_color', '#16A34A'),
                 'accent_color' => SystemSetting::getValue('brand_accent_color', '#FACC15'),
                 'navy_color' => SystemSetting::getValue('brand_navy_color', '#0F172A'),
-                'logo_path' => SystemSetting::getValue('brand_logo_path', ''),
-                'contact_approved' => (bool) SystemSetting::getValue('contact_approved', false),
-                'contact_address' => SystemSetting::getValue('contact_address', ''),
-                'contact_email' => SystemSetting::getValue('contact_email', ''),
-                'contact_phone' => SystemSetting::getValue('contact_phone', ''),
+                'logo_path' => $logoPath,
+                'logo_url' => $logoPath !== '' ? asset('storage/'.$logoPath) : asset('images/absid-logo.png'),
+                'contact_approved' => (bool) SystemSetting::getValue('contact_approved', true),
+                'contact_address' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
+                'contact_email' => SystemSetting::getValue('contact_email', 'absedi.ng@gmail.com'),
+                'contact_phone' => SystemSetting::getValue('contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959'),
                 'contact_hours' => SystemSetting::getValue('contact_hours', ''),
                 'welfare_enabled' => (bool) SystemSetting::getValue('welfare_enabled', false),
             ];

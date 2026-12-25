@@ -268,6 +268,11 @@ class MemberPortalController extends Controller
             'invoice' => $receipt->invoice,
             'payment' => $receipt->payment,
             'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+            'letterheadDataUri' => $this->certificates->resolveOfficialLetterheadDataUri(),
+            'logoDataUri' => $this->certificates->resolveOfficialLogoDataUri(),
+            'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
+            'contactPhone' => SystemSetting::getValue('contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959'),
+            'contactEmail' => SystemSetting::getValue('contact_email', 'absedi.ng@gmail.com'),
         ])->setPaper('a4', 'portrait');
 
         return $pdf->download($receipt->receipt_number.'.pdf');
@@ -405,6 +410,8 @@ class MemberPortalController extends Controller
             'registration' => $registration,
             'programme' => $registration->programme,
             'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+            'logoDataUri' => $this->certificates->resolveOfficialLogoDataUri(),
+            'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download($registration->certificate_number.'.pdf');

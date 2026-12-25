@@ -36,7 +36,12 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Document Templates --}}
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-            <h2 class="font-bold text-base mb-4">Document Templates</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="font-bold text-base">Document Templates &amp; Official Letterhead</h2>
+                <a href="{{ route('admin.certificates.letterhead') }}" target="_blank" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                    Preview A4 Letterhead PDF
+                </a>
+            </div>
             <div class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
                 @foreach($templates as $tpl)
                     <div class="py-3 flex items-center justify-between gap-3">
