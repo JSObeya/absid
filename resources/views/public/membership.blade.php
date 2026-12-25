@@ -12,9 +12,15 @@
                 {{ $cmsPage?->excerpt ?: 'Membership shall be open to individuals and business entities actively engaged in, professionally connected with, or demonstrably interested in solar and renewable-energy products and services in Nigeria, subject to the requirements of the ABSID Constitution.' }}
             </p>
         </div>
-        <a href="{{ route('register') }}" class="shrink-0 inline-flex items-center gap-2 rounded-xl bg-[#16A34A] hover:bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white transition">
-            Start Membership Application
-        </a>
+        <div class="shrink-0 flex flex-wrap gap-3">
+            <a href="{{ route('register') }}" class="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] hover:bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white transition">
+                Start Online Application
+            </a>
+            <a href="{{ route('membership.form.download') }}" class="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 px-5 py-3.5 text-sm font-semibold text-white transition">
+                <i data-lucide="file-down" class="w-4 h-4 text-[#FACC15]"></i>
+                Download Official Form (PDF)
+            </a>
+        </div>
     </div>
 </div>
 

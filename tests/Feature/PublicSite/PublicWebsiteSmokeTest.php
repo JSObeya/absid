@@ -149,4 +149,101 @@ class PublicWebsiteSmokeTest extends TestCase
             ->assertSee(route('about'))
             ->assertDontSee('/p/about');
     }
+
+    public function test_system_settings_survive_database_cache_serialization_and_official_application_form_works(): void
+    {
+        // Regression test for Laravel 13 serializable_classes=false on database cache store
+        config(['cache.default' => 'database']);
+        \Illuminate\Support\Facades\Cache::store('database')->flush();
+
+        $vision = \App\Models\SystemSetting::getValue('org_vision');
+        $mission = \App\Models\SystemSetting::getValue('org_mission');
+        $objectives = \App\Models\SystemSetting::getValue('org_objectives', []);
+        $this->assertNotEmpty($vision);
+        $this->assertNotEmpty($mission);
+        $this->assertCount(7, $objectives);
+
+        // Second read hits serialized database cache and must still return exact values (not null)
+        $this->assertSame($vision, \App\Models\SystemSetting::getValue('org_vision'));
+        $this->assertSame($mission, \App\Models\SystemSetting::getValue('org_mission'));
+        $this->assertCount(7, \App\Models\SystemSetting::getValue('org_objectives', []));
+
+        // Public blank official Membership Application Form PDF downloads cleanly
+        $this->get(route('membership.form.download'))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        // Admin can edit Vision, Mission & Objectives directly from the About page editor
+        $admin = \App\Models\User::factory()->create(['email_verified_at' => now()]);
+        $admin->assignRole('super_admin');
+        $aboutPage = \App\Models\Page::where('slug', 'about')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('admin.cms.pages.edit', $aboutPage))
+            ->assertOk()
+            ->assertSee('Official Vision, Mission')
+            ->assertSee($vision);
+
+        // Applicant completes Sections A-D of the official fillable form and downloads pre-filled PDF
+        $applicant = \App\Models\User::factory()->create(['email_verified_at' => now()]);
+        $applicant->assignRole('applicant');
+        $otherApplicant = \App\Models\User::factory()->create(['email_verified_at' => now()]);
+        $otherApplicant->assignRole('applicant');
+
+        $category = \App\Models\MembershipCategory::where('code', 'PRO')->firstOrFail();
+        $workflow = app(\App\Services\Workflow\ApplicationWorkflowService::class);
+        $app = $workflow->startApplication($applicant, $category, 'individual');
+        $app->update([
+            'status' => \App\Enums\ApplicationStatus::Draft,
+            'form_issued_at' => now(),
+            'form_issued_by' => $admin->id,
+        ]);
+
+        $this->actingAs($applicant)
+            ->post(route('member.application.draft', $app), [
+                '_official_form_fields' => '1',
+                'applicant_type' => 'individual',
+                'full_name' => 'Engr. Terfa Orkaa',
+                'age_range' => '31 - 40 yrs',
+                'gender' => 'Male',
+                'nationality' => 'Nigerian',
+                'address' => '12 Gboko Road, Makurdi',
+                'town' => 'Makurdi',
+                'lga' => 'Makurdi',
+                'state' => 'Benue',
+                'phone' => '+2348030001122',
+                'alt_phone' => '+2348050003344',
+                'email' => $applicant->email,
+                'business_name' => 'Benue Clean Solar Ltd',
+                'business_address' => 'Suite 4, Wurukum Plaza, Makurdi',
+                'occupation' => 'Lead Solar Engineer',
+                'experience_years' => 6,
+                'nature_of_work' => ['Solar installer', 'Design/consultancy'],
+                'main_products_services' => 'Hybrid inverters, LiFePO4 battery banks, residential PV',
+                'areas_of_operation' => 'Benue State & North Central',
+                'qualifications' => 'B.Eng Electrical Engineering, COREN',
+                'membership_reasons' => ['Professional networking', 'Standards and professional practice'],
+                'contribution_areas' => ['Technical training', 'Standards/safety'],
+                'trade_associations' => 'NSE, REAN',
+                'referee_1_name' => 'Engr. Bem Akor',
+                'referee_1_org_position' => 'Director, SunTech Makurdi',
+                'referee_1_phone' => '+2348039990001',
+                'referee_2_name' => 'Dr. Dooshima Agber',
+                'referee_2_org_position' => 'HOD Electrical, JOSTUM',
+                'referee_2_phone' => '+2348039990002',
+            ])
+            ->assertRedirect();
+
+        $profile = $app->fresh('profile')->profile;
+        $this->assertSame('31 - 40 yrs', $profile->age_range);
+        $this->assertSame(['Solar installer', 'Design/consultancy'], $profile->nature_of_work);
+        $this->assertSame(['Technical training', 'Standards/safety'], $profile->contribution_areas);
+        $this->assertSame('Engr. Bem Akor', $profile->referee_1_name);
+        $this->assertSame('Dr. Dooshima Agber', $profile->referee_2_name);
+
+        // Pre-filled PDF available to owner and admin, forbidden to other applicants
+        $this->actingAs($applicant)->get(route('member.application.pdf', $app))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($otherApplicant)->get(route('member.application.pdf', $app))->assertForbidden();
+        $this->actingAs($admin)->get(route('admin.applications.pdf', $app))->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
 }

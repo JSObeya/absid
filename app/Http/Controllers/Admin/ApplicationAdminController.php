@@ -64,6 +64,15 @@ class ApplicationAdminController extends Controller
         ]);
     }
 
+    public function downloadApplicationFormPdf(Request $request, Application $application)
+    {
+        abort_unless($request->user()->can('applications.view_all'), 403);
+
+        return app(\App\Services\Document\CertificateService::class)
+            ->generateMembershipApplicationFormPdf($application)
+            ->download('ABSID-Application-'.$application->reference.'.pdf');
+    }
+
     public function issueForm(Request $request, Application $application): RedirectResponse
     {
         try {

@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicSiteController::class, 'home'])->name('home');
 Route::get('/about', [PublicSiteController::class, 'about'])->name('about');
 Route::get('/membership', [PublicSiteController::class, 'membership'])->name('membership.info');
+Route::get('/membership/application-form.pdf', [PublicSiteController::class, 'downloadBlankApplicationForm'])->name('membership.form.download');
 Route::get('/directory', [PublicSiteController::class, 'directory'])->name('directory.index');
 Route::get('/directory/{member}', [PublicSiteController::class, 'directoryShow'])->name('directory.show');
 Route::post('/directory/{member}/enquiry', [PublicSiteController::class, 'directoryEnquiry'])
@@ -138,6 +139,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa'])->group(function ()
         Route::get('/dashboard', [MemberPortalController::class, 'dashboard'])->name('dashboard');
         Route::post('/application/start', [MemberPortalController::class, 'startApplication'])->name('application.start');
         Route::get('/application/{application}', [MemberPortalController::class, 'showApplicationForm'])->name('application.show');
+        Route::get('/application/{application}/form.pdf', [MemberPortalController::class, 'downloadApplicationFormPdf'])->name('application.pdf');
         Route::post('/application/{application}/draft', [MemberPortalController::class, 'saveApplicationDraft'])->name('application.draft');
         Route::post('/application/{application}/documents', [MemberPortalController::class, 'uploadDocument'])->name('application.documents.upload');
         Route::delete('/application/{application}/documents/{document}', [MemberPortalController::class, 'deleteDocument'])->name('application.documents.delete');
@@ -197,6 +199,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::get('/applications', [ApplicationAdminController::class, 'index'])->name('applications.index');
         Route::get('/applications/export.csv', [ApplicationAdminController::class, 'exportCsv'])->name('applications.export.csv');
         Route::get('/applications/{application}', [ApplicationAdminController::class, 'show'])->name('applications.show');
+        Route::get('/applications/{application}/form.pdf', [ApplicationAdminController::class, 'downloadApplicationFormPdf'])->name('applications.pdf');
         Route::post('/applications/{application}/issue-form', [ApplicationAdminController::class, 'issueForm'])->name('applications.issue-form');
         Route::post('/applications/{application}/screen', [ApplicationAdminController::class, 'screen'])->name('applications.screen');
         Route::post('/applications/{application}/endorse', [ApplicationAdminController::class, 'endorse'])->name('applications.endorse');

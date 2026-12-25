@@ -502,6 +502,27 @@ SVG;
         ])->setPaper('a4', 'portrait');
     }
 
+    public function generateMembershipApplicationFormPdf(?\App\Models\Application $application = null)
+    {
+        $applicantPhotoDataUri = null;
+        if ($application) {
+            $application->loadMissing(['category', 'profile', 'user', 'member']);
+            $photoPath = $application->profile?->photo_path;
+            if ($photoPath && Storage::disk('private')->exists($photoPath)) {
+                $bytes = Storage::disk('private')->get($photoPath);
+                $mime = Storage::disk('private')->mimeType($photoPath) ?: 'image/jpeg';
+                $applicantPhotoDataUri = 'data:'.$mime.';base64,'.base64_encode($bytes);
+            }
+        }
+
+        return Pdf::loadView('pdf.membership-application-form', [
+            'application' => $application,
+            'logoDataUri' => $this->resolveOfficialLogoDataUri(),
+            'applicantPhotoDataUri' => $applicantPhotoDataUri,
+            'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
+        ])->setPaper('a4', 'portrait');
+    }
+
     private function localAssetToDataUri(string $absolutePath, string $mime): ?string
     {
         if (! is_file($absolutePath)) {

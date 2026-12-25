@@ -105,6 +105,15 @@ class MemberPortalController extends Controller
         ]);
     }
 
+    public function downloadApplicationFormPdf(Request $request, Application $application)
+    {
+        abort_unless($request->user()->can('view', $application), 403);
+
+        return $this->certificates
+            ->generateMembershipApplicationFormPdf($application)
+            ->download('ABSID-Application-'.$application->reference.'.pdf');
+    }
+
     public function saveApplicationDraft(Request $request, Application $application): RedirectResponse
     {
         abort_unless($request->user()->can('editForm', $application), 403);
@@ -114,12 +123,23 @@ class MemberPortalController extends Controller
             'full_name' => ['nullable', 'string', 'max:150'],
             'business_name' => ['nullable', 'string', 'max:180'],
             'contact_person' => ['nullable', 'string', 'max:150'],
+            'age_range' => ['nullable', 'string', 'max:30'],
+            'gender' => ['nullable', 'string', 'max:30'],
+            'nationality' => ['nullable', 'string', 'max:80'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'alt_phone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:150'],
             'state' => ['nullable', 'string', 'max:80'],
             'lga' => ['nullable', 'string', 'max:100'],
+            'town' => ['nullable', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:500'],
+            'business_address' => ['nullable', 'string', 'max:500'],
             'occupation' => ['nullable', 'string', 'max:120'],
+            'nature_of_work' => ['nullable', 'array'],
+            'nature_of_work.*' => ['string', 'max:80'],
+            'nature_of_work_other' => ['nullable', 'string', 'max:180'],
+            'main_products_services' => ['nullable', 'string', 'max:1000'],
+            'areas_of_operation' => ['nullable', 'string', 'max:255'],
             'specialization_summary' => ['nullable', 'string', 'max:255'],
             'qualifications' => ['nullable', 'string', 'max:2000'],
             'industry_involvement' => ['nullable', 'string', 'max:2000'],
@@ -128,11 +148,29 @@ class MemberPortalController extends Controller
             'experience_years' => ['nullable', 'integer', 'min:0', 'max:80'],
             'experience_summary' => ['nullable', 'string', 'max:2000'],
             'practice_evidence_notes' => ['nullable', 'string', 'max:2000'],
+            'membership_reasons' => ['nullable', 'array'],
+            'membership_reasons.*' => ['string', 'max:100'],
+            'membership_reasons_other' => ['nullable', 'string', 'max:255'],
+            'contribution_areas' => ['nullable', 'array'],
+            'contribution_areas.*' => ['string', 'max:100'],
+            'contribution_areas_other' => ['nullable', 'string', 'max:255'],
+            'trade_associations' => ['nullable', 'string', 'max:1000'],
+            'referee_1_name' => ['nullable', 'string', 'max:150'],
+            'referee_1_org_position' => ['nullable', 'string', 'max:180'],
+            'referee_1_phone' => ['nullable', 'string', 'max:40'],
+            'referee_2_name' => ['nullable', 'string', 'max:150'],
+            'referee_2_org_position' => ['nullable', 'string', 'max:180'],
+            'referee_2_phone' => ['nullable', 'string', 'max:40'],
             'cac_registration_number' => ['nullable', 'string', 'max:80'],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'],
         ]);
 
         $profileData = collect($validated)->except(['applicant_type', 'photo'])->all();
+        if ($request->boolean('_official_form_fields')) {
+            $profileData['nature_of_work'] = array_values($validated['nature_of_work'] ?? []);
+            $profileData['membership_reasons'] = array_values($validated['membership_reasons'] ?? []);
+            $profileData['contribution_areas'] = array_values($validated['contribution_areas'] ?? []);
+        }
 
         if ($request->hasFile('photo')) {
             try {

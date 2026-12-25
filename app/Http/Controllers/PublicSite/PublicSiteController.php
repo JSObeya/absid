@@ -113,6 +113,13 @@ class PublicSiteController extends Controller
         ]);
     }
 
+    public function downloadBlankApplicationForm()
+    {
+        return $this->certificateService
+            ->generateMembershipApplicationFormPdf(null)
+            ->download('ABSID-Membership-Application-Form.pdf');
+    }
+
     public function directory(Request $request): View
     {
         $query = DirectoryListing::with(['member.category', 'member.specializations'])

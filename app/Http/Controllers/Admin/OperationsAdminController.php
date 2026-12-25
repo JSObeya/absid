@@ -528,6 +528,21 @@ class OperationsAdminController extends Controller
 
         $page->update($updateData);
 
+        if (in_array($page->slug, ['home', 'about'], true) && ($request->user()->can('settings.manage') || $request->user()->can('cms.publish'))) {
+            if ($request->filled('org_vision')) {
+                SystemSetting::setValue('org_vision', trim((string) $request->input('org_vision')), 'organization', 'string', true, $request->user()->id);
+            }
+            if ($request->filled('org_mission')) {
+                SystemSetting::setValue('org_mission', trim((string) $request->input('org_mission')), 'organization', 'string', true, $request->user()->id);
+            }
+            if ($request->filled('org_objectives_text')) {
+                $objectives = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $request->input('org_objectives_text')) ?: [])));
+                if ($objectives !== []) {
+                    SystemSetting::setValue('org_objectives', $objectives, 'organization', 'json', true, $request->user()->id);
+                }
+            }
+        }
+
         $this->audit->log('cms.page_updated', $page, null, ['slug' => $page->slug, 'status' => $status], $request->user());
 
         return back()->with('success', "CMS page [{$page->title}] updated.");

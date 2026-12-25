@@ -16,23 +16,36 @@ class SystemSetting extends Model
         ];
     }
 
+    private const CACHE_KEY = 'absid.system_settings.v2';
+
     public static function getValue(string $key, mixed $default = null): mixed
     {
         try {
-            $all = Cache::remember('absid.system_settings', 300, function () {
-                return static::query()->get()->keyBy('key');
+            // Store plain PHP arrays (not Eloquent models/collections) so Laravel 13's
+            // serializable_classes=false cache protection never yields __PHP_Incomplete_Class.
+            $all = Cache::remember(self::CACHE_KEY, 300, function (): array {
+                $rows = [];
+                foreach (static::query()->get(['key', 'type', 'value']) as $row) {
+                    $rows[$row->key] = [
+                        'type' => (string) $row->type,
+                        'value' => $row->value,
+                    ];
+                }
+
+                return $rows;
             });
 
-            $setting = $all->get($key);
-            if (! $setting) {
+            if (! is_array($all) || ! array_key_exists($key, $all)) {
                 return $default;
             }
 
-            return match ($setting->type) {
-                'boolean' => filter_var($setting->value, FILTER_VALIDATE_BOOLEAN),
-                'integer' => (int) $setting->value,
-                'json' => json_decode((string) $setting->value, true) ?? $default,
-                default => ($setting->value === '' || $setting->value === null) ? $default : $setting->value,
+            $setting = $all[$key];
+
+            return match ($setting['type']) {
+                'boolean' => filter_var($setting['value'], FILTER_VALIDATE_BOOLEAN),
+                'integer' => (int) $setting['value'],
+                'json' => json_decode((string) $setting['value'], true) ?? $default,
+                default => ($setting['value'] === '' || $setting['value'] === null) ? $default : $setting['value'],
             };
         } catch (\Throwable) {
             return $default;
@@ -59,6 +72,7 @@ class SystemSetting extends Model
         );
 
         Cache::forget('absid.system_settings');
+        Cache::forget(self::CACHE_KEY);
 
         return $setting;
     }

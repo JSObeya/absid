@@ -12,18 +12,50 @@
                     <span class="text-xs font-bold uppercase text-[#16A34A]">{{ $application->category->name }} &bull; {{ ucfirst($application->applicant_type) }}</span>
                     <h2 class="text-xl font-extrabold mt-0.5">{{ $application->displayName() }}</h2>
                 </div>
-                <span class="rounded-full bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 px-3.5 py-1 text-xs font-bold">
-                    {{ $application->status->label() }} (Rev {{ $application->current_revision }})
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('admin.applications.pdf', $application) }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                        Download Form PDF
+                    </a>
+                    <span class="rounded-full bg-emerald-50 dark:bg-emerald-950 text-[#14532D] dark:text-emerald-300 px-3.5 py-1 text-xs font-bold">
+                        {{ $application->status->label() }} (Rev {{ $application->current_revision }})
+                    </span>
+                </div>
             </div>
 
             <dl class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div><dt class="text-xs text-slate-500">Email</dt><dd class="font-medium">{{ $application->profile?->email ?: $application->user->email }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Phone</dt><dd class="font-medium">{{ $application->profile?->phone ?: $application->user->phone }}</dd></div>
-                <div><dt class="text-xs text-slate-500">State / LGA</dt><dd class="font-medium">{{ $application->profile?->state }} {{ $application->profile?->lga ? '/ '.$application->profile->lga : '' }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Occupation / Specialization</dt><dd class="font-medium">{{ $application->profile?->occupation }} — {{ $application->profile?->specialization_summary }}</dd></div>
-                <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Address</dt><dd>{{ $application->profile?->address ?: '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Phone (WhatsApp / Alt)</dt><dd class="font-medium">{{ $application->profile?->phone ?: $application->user->phone }}{{ $application->profile?->alt_phone ? ' / '.$application->profile->alt_phone : '' }}</dd></div>
+                @if($application->profile?->age_range || $application->profile?->gender || $application->profile?->nationality)
+                    <div><dt class="text-xs text-slate-500">Age Range / Gender</dt><dd class="font-medium">{{ $application->profile?->age_range ?: '—' }} {{ $application->profile?->gender ? '• '.$application->profile->gender : '' }}</dd></div>
+                    <div><dt class="text-xs text-slate-500">Nationality</dt><dd class="font-medium">{{ $application->profile?->nationality ?: '—' }}</dd></div>
+                @endif
+                <div><dt class="text-xs text-slate-500">Town / LGA / State</dt><dd class="font-medium">{{ collect([$application->profile?->town, $application->profile?->lga, $application->profile?->state])->filter()->implode(' / ') ?: '—' }}</dd></div>
+                <div><dt class="text-xs text-slate-500">Company / Position</dt><dd class="font-medium">{{ $application->profile?->business_name ?: '—' }}{{ $application->profile?->occupation ? ' — '.$application->profile->occupation : '' }}{{ $application->profile?->experience_years !== null ? ' ('.$application->profile->experience_years.' yrs)' : '' }}</dd></div>
+                <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Residential Address</dt><dd>{{ $application->profile?->address ?: '—' }}</dd></div>
+                @if($application->profile?->business_address)
+                    <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Business / Office Address</dt><dd>{{ $application->profile->business_address }}</dd></div>
+                @endif
+                @if(!empty($application->profile?->nature_of_work))
+                    <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Nature of Business / Work</dt><dd>{{ implode(', ', $application->profile->nature_of_work) }}{{ $application->profile->nature_of_work_other ? ' ('.$application->profile->nature_of_work_other.')' : '' }}</dd></div>
+                @endif
+                @if($application->profile?->main_products_services || $application->profile?->areas_of_operation)
+                    <div><dt class="text-xs text-slate-500">Main Products / Services</dt><dd>{{ $application->profile?->main_products_services ?: '—' }}</dd></div>
+                    <div><dt class="text-xs text-slate-500">Areas of Operation</dt><dd>{{ $application->profile?->areas_of_operation ?: '—' }}</dd></div>
+                @endif
                 <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Qualifications &amp; Experience</dt><dd class="whitespace-pre-line">{{ $application->profile?->qualifications ?: '—' }} {{ $application->profile?->experience_summary ? "\n".$application->profile->experience_summary : '' }}</dd></div>
+                @if(!empty($application->profile?->membership_reasons))
+                    <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Reasons for Seeking Membership</dt><dd>{{ implode(', ', $application->profile->membership_reasons) }}{{ $application->profile->membership_reasons_other ? ' ('.$application->profile->membership_reasons_other.')' : '' }}</dd></div>
+                @endif
+                @if(!empty($application->profile?->contribution_areas))
+                    <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Areas of Contribution</dt><dd>{{ implode(', ', $application->profile->contribution_areas) }}{{ $application->profile->contribution_areas_other ? ' ('.$application->profile->contribution_areas_other.')' : '' }}</dd></div>
+                @endif
+                @if($application->profile?->trade_associations)
+                    <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Professional / Trade Associations</dt><dd>{{ $application->profile->trade_associations }}</dd></div>
+                @endif
+                @if($application->profile?->referee_1_name || $application->profile?->referee_2_name)
+                    <div><dt class="text-xs text-slate-500">Referee I</dt><dd>{{ $application->profile?->referee_1_name ?: '—' }}<br><span class="text-xs text-slate-500">{{ $application->profile?->referee_1_org_position }} {{ $application->profile?->referee_1_phone ? '• '.$application->profile->referee_1_phone : '' }}</span></dd></div>
+                    <div><dt class="text-xs text-slate-500">Referee II</dt><dd>{{ $application->profile?->referee_2_name ?: '—' }}<br><span class="text-xs text-slate-500">{{ $application->profile?->referee_2_org_position }} {{ $application->profile?->referee_2_phone ? '• '.$application->profile->referee_2_phone : '' }}</span></dd></div>
+                @endif
             </dl>
 
             @if($application->honoraryNomination)

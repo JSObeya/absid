@@ -96,6 +96,33 @@
             <textarea id="page_body" data-rich-editor name="body" rows="12" @if(!$page->isSitePage()) required @endif class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm">{{ old('body', $page->body) }}</textarea>
         </div>
 
+        @if(in_array($page->slug, ['home', 'about'], true) && (auth()->user()->can('settings.manage') || auth()->user()->can('cms.publish')))
+            @php
+                $vmoVision = \App\Models\SystemSetting::getValue('org_vision', '');
+                $vmoMission = \App\Models\SystemSetting::getValue('org_mission', '');
+                $vmoObjectives = \App\Models\SystemSetting::getValue('org_objectives', []);
+                $vmoObjectivesText = is_array($vmoObjectives) ? implode("\n", $vmoObjectives) : '';
+            @endphp
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+                <div>
+                    <h3 class="text-sm font-bold text-[#14532D] dark:text-emerald-400">Official Vision, Mission &amp; Objectives (Shared Across Home &amp; About Pages)</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Changes saved here update the Vision, Mission, and 7 Objectives cards on both the Homepage and About ABSID page.</p>
+                </div>
+                <div>
+                    <label for="org_vision" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">A. Vision</label>
+                    <textarea id="org_vision" name="org_vision" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">{{ old('org_vision', $vmoVision) }}</textarea>
+                </div>
+                <div>
+                    <label for="org_mission" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">B. Mission</label>
+                    <textarea id="org_mission" name="org_mission" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">{{ old('org_mission', $vmoMission) }}</textarea>
+                </div>
+                <div>
+                    <label for="org_objectives_text" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">C. Objectives (One Objective Per Line)</label>
+                    <textarea id="org_objectives_text" name="org_objectives_text" rows="7" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">{{ old('org_objectives_text', $vmoObjectivesText) }}</textarea>
+                </div>
+            </div>
+        @endif
+
         <div class="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
                 <label for="meta_title" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">SEO Browser Tab Title (Optional)</label>
