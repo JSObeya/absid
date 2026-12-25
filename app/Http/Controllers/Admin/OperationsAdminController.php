@@ -890,11 +890,121 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('users.manage_roles'), 403);
 
+        $search = trim((string) $request->query('q', ''));
+
+        $users = User::with(['roles', 'executiveAppointments'])
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('name')
+            ->paginate(20)
+            ->withQueryString();
+
         return view('admin.governance.users', [
-            'users' => User::with(['roles', 'executiveAppointments'])->orderBy('name')->paginate(20),
+            'users' => $users,
+            'allUsers' => User::orderBy('name')->get(['id', 'name', 'email']),
             'roles' => Role::orderBy('name')->get(),
             'appointments' => ExecutiveAppointment::with('user')->latest()->get(),
+            'userSearch' => $search,
         ]);
+    }
+
+    public function updateUser(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email,'.$user->id],
+            'phone' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $old = ['name' => $user->name, 'email' => $user->email, 'phone' => $user->phone];
+        $new = [
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'phone' => trim((string) ($validated['phone'] ?? '')) ?: null,
+        ];
+
+        $user->update($new);
+
+        $this->audit->log('security.user_profile_updated', $user, $old, $new, $request->user());
+
+        return back()->with('success', "User profile updated for {$user->name}.");
+    }
+
+    public function verifyUserEmail(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        if ($user->hasVerifiedEmail()) {
+            return back()->with('info', "{$user->name}'s email is already verified.");
+        }
+
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        $this->audit->log('security.user_email_manually_verified', $user, null, [
+            'email' => $user->email,
+        ], $request->user());
+
+        return back()->with('success', "Email marked as verified for {$user->name}.");
+    }
+
+    public function sendUserPasswordResetLink(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        try {
+            $status = \Illuminate\Support\Facades\Password::sendResetLink(['email' => $user->email]);
+        } catch (\Throwable $e) {
+            return back()->with('error', "Could not send password reset email to {$user->email}: {$e->getMessage()}");
+        }
+
+        $this->audit->log('security.user_password_reset_link_sent', $user, null, [
+            'email' => $user->email,
+            'broker_status' => $status,
+        ], $request->user());
+
+        if ($status === \Illuminate\Support\Facades\Password::RESET_LINK_SENT) {
+            return back()->with('success', "Password reset link emailed to {$user->email}.");
+        }
+
+        return back()->with('warning', "Password reset email status for {$user->email}: ".__($status));
+    }
+
+    public function resetUserPassword(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        if ($user->id === $request->user()->id) {
+            return back()->with('error', 'To change your own password, please use Account & 2FA Security (/account/security).');
+        }
+
+        $validated = $request->validate([
+            'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers()],
+        ]);
+
+        $user->forceFill([
+            'password' => \Illuminate\Support\Facades\Hash::make($validated['password']),
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->delete();
+        }
+
+        $this->audit->log('security.user_password_admin_reset', $user, null, [
+            'target_user_id' => $user->id,
+            'sessions_invalidated' => true,
+        ], $request->user());
+
+        return back()->with('success', "Password reset for {$user->name} and all existing sessions signed out.");
     }
 
     public function syncUserRoles(Request $request, User $user): RedirectResponse

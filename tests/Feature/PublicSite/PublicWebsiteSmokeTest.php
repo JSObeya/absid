@@ -321,5 +321,57 @@ class PublicWebsiteSmokeTest extends TestCase
         $this->actingAs($applicant)->get(route('member.application.pdf', $app))->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->actingAs($otherApplicant)->get(route('member.application.pdf', $app))->assertForbidden();
         $this->actingAs($admin)->get(route('admin.applications.pdf', $app))->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        // Admin user search, profile edit, manual email verification, and secure password reset
+        $targetUser = \App\Models\User::factory()->create([
+            'name' => 'Old User Name',
+            'email' => 'olduser@example.test',
+            'phone' => '+2348011112222',
+            'email_verified_at' => null,
+            'password' => \Illuminate\Support\Facades\Hash::make('OldPass123'),
+        ]);
+        $targetUser->assignRole('applicant');
+
+        // Unauthorized non-admin blocked from editing/resetting users
+        $this->actingAs($applicant)->post(route('admin.users.update', $targetUser), ['name' => 'Hack', 'email' => 'hack@example.test'])->assertForbidden();
+        $this->actingAs($applicant)->post(route('admin.users.reset-password', $targetUser), ['password' => 'NewPass123', 'password_confirmation' => 'NewPass123'])->assertForbidden();
+
+        // Super admin edits profile, marks email verified, sends reset link, and resets password securely
+        $this->actingAs($admin)
+            ->post(route('admin.users.update', $targetUser), [
+                'name' => 'Updated Solar Member',
+                'email' => 'updateduser@example.test',
+                'phone' => '+2348099998888',
+            ])
+            ->assertRedirect();
+        $targetUser->refresh();
+        $this->assertSame('Updated Solar Member', $targetUser->name);
+        $this->assertSame('updateduser@example.test', $targetUser->email);
+        $this->assertSame('+2348099998888', $targetUser->phone);
+
+        $this->actingAs($admin)
+            ->post(route('admin.users.verify-email', $targetUser))
+            ->assertRedirect();
+        $this->assertTrue($targetUser->fresh()->hasVerifiedEmail());
+
+        $this->actingAs($admin)
+            ->post(route('admin.users.reset-password', $targetUser), [
+                'password' => 'NewStrong99',
+                'password_confirmation' => 'NewStrong99',
+            ])
+            ->assertRedirect();
+        $targetUser->refresh();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('NewStrong99', $targetUser->password));
+        $this->assertFalse(\Illuminate\Support\Facades\Hash::check('OldPass123', $targetUser->password));
+
+        // Audit log recorded without leaking plaintext password
+        $resetAudit = \App\Models\AuditLog::where('event', 'security.user_password_admin_reset')->latest('id')->firstOrFail();
+        $this->assertStringNotContainsString('NewStrong99', json_encode($resetAudit->new_values));
+
+        // Search finds updated user
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['q' => 'updateduser@example.test']))
+            ->assertOk()
+            ->assertSee('Updated Solar Member');
     }
 }

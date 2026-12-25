@@ -7,11 +7,11 @@
     {{-- Appoint Active Executive --}}
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
         <h2 class="font-bold text-base mb-2">Record Active Executive Council Appointment</h2>
-        <p class="text-xs text-slate-500 mb-4">Only users with an active Executive Appointment (and `applications.endorse` permission) may endorse membership applications.</p>
+        <p class="text-xs text-slate-500 mb-4">Only users with an active Executive Appointment (and <code>applications.endorse</code> permission) may endorse membership applications.</p>
         <form method="POST" action="{{ route('admin.users.appointments.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-sm">
             @csrf
             <select name="user_id" required class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
-                @foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }} ({{ $u->email }})</option>@endforeach
+                @foreach(($allUsers ?? $users) as $u)<option value="{{ $u->id }}">{{ $u->name }} ({{ $u->email }})</option>@endforeach
             </select>
             <input type="text" name="title" required placeholder="Office Title (e.g. Vice President)" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
             <input type="date" name="appointed_at" value="{{ now()->toDateString() }}" required class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
@@ -35,29 +35,101 @@
         @endif
     </div>
 
-    {{-- Users & Role Assignment --}}
+    {{-- Search Users --}}
+    <form method="GET" action="{{ route('admin.users.index') }}" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-wrap items-center gap-3 text-sm">
+        <input type="text" name="q" value="{{ $userSearch ?? '' }}" placeholder="Search users by name, email, or phone..." class="flex-1 min-w-[220px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">
+        <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2 text-sm">Search Users</button>
+        @if(!empty($userSearch))
+            <a href="{{ route('admin.users.index') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold">Reset</a>
+        @endif
+    </form>
+
+    {{-- Users, Profile Editing, Password Reset & Role Assignment --}}
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
         <table class="w-full text-left text-sm">
             <thead class="bg-slate-50 dark:bg-slate-950 text-xs uppercase text-slate-500">
-                <tr><th class="px-5 py-3">User</th><th class="px-5 py-3">Current Roles</th><th class="px-5 py-3">Assign Roles</th></tr>
+                <tr>
+                    <th class="px-5 py-3">User Account &amp; Actions</th>
+                    <th class="px-5 py-3">Current Roles</th>
+                    <th class="px-5 py-3">Assign Roles</th>
+                </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                @foreach($users as $u)
+                @forelse($users as $u)
                     <tr>
-                        <td class="px-5 py-3">
-                            <p class="font-bold">{{ $u->name }}</p>
-                            <p class="text-xs text-slate-500">{{ $u->email }} &bull; {{ $u->is_active ? 'Active' : 'Inactive' }}</p>
-                            @if($u->id !== auth()->id())
-                                <form method="POST" action="{{ route('admin.users.toggle-active', $u) }}" class="mt-1">
+                        <td class="px-5 py-4 align-top space-y-2 min-w-[300px]">
+                            <div>
+                                <p class="font-bold">{{ $u->name }}</p>
+                                <p class="text-xs text-slate-500">
+                                    {{ $u->email }}
+                                    @if($u->phone) &bull; {{ $u->phone }} @endif
+                                </p>
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    <span class="rounded-full px-2 py-0.5 font-semibold {{ $u->is_active ? 'bg-emerald-50 text-[#14532D]' : 'bg-rose-50 text-rose-700' }}">
+                                        {{ $u->is_active ? 'Active' : 'Inactive' }}
+                                    </span>
+                                    <span class="rounded-full px-2 py-0.5 font-semibold {{ $u->hasVerifiedEmail() ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' : 'bg-amber-50 text-amber-800' }}">
+                                        {{ $u->hasVerifiedEmail() ? 'Email Verified' : 'Email Unverified' }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-3 text-[11px]">
+                                @if($u->id !== auth()->id())
+                                    <form method="POST" action="{{ route('admin.users.toggle-active', $u) }}">
+                                        @csrf
+                                        <button type="submit" class="font-semibold {{ $u->is_active ? 'text-rose-600' : 'text-emerald-600' }} hover:underline">
+                                            {{ $u->is_active ? 'Deactivate Account' : 'Reactivate Account' }}
+                                        </button>
+                                    </form>
+                                @endif
+                                @if(!$u->hasVerifiedEmail())
+                                    <form method="POST" action="{{ route('admin.users.verify-email', $u) }}">
+                                        @csrf
+                                        <button type="submit" class="font-semibold text-[#14532D] dark:text-emerald-400 hover:underline">
+                                            Mark Email Verified
+                                        </button>
+                                    </form>
+                                @endif
+                                <form method="POST" action="{{ route('admin.users.send-reset-link', $u) }}">
                                     @csrf
-                                    <button type="submit" class="text-[11px] font-semibold {{ $u->is_active ? 'text-rose-600' : 'text-emerald-600' }} hover:underline">
-                                        {{ $u->is_active ? 'Deactivate Account' : 'Reactivate Account' }}
+                                    <button type="submit" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                                        Email Password Reset Link
                                     </button>
                                 </form>
-                            @endif
+                            </div>
+
+                            {{-- Edit User Profile & Set Temporary Password --}}
+                            <details class="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-3 text-xs">
+                                <summary class="cursor-pointer font-semibold text-[#14532D] dark:text-emerald-400">
+                                    Edit Profile / Reset Password
+                                </summary>
+                                <div class="mt-3 space-y-4">
+                                    <form method="POST" action="{{ route('admin.users.update', $u) }}" class="space-y-2">
+                                        @csrf
+                                        <p class="font-bold text-[11px] uppercase text-slate-500">Update User Details</p>
+                                        <input type="text" name="name" value="{{ $u->name }}" required placeholder="Full Name" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
+                                        <input type="email" name="email" value="{{ $u->email }}" required placeholder="Email Address" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
+                                        <input type="text" name="phone" value="{{ $u->phone }}" placeholder="Phone Number" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
+                                        <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1.5 font-semibold">Save Profile</button>
+                                    </form>
+
+                                    @if($u->id !== auth()->id())
+                                        <form method="POST" action="{{ route('admin.users.reset-password', $u) }}" class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2" onsubmit="return confirm('Reset password for {{ addslashes($u->name) }} and sign out all active sessions?');">
+                                            @csrf
+                                            <p class="font-bold text-[11px] uppercase text-slate-500">Set Temporary Password</p>
+                                            <input type="password" name="password" required autocomplete="new-password" placeholder="New password (min 8 chars, upper, lower, number)" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
+                                            <input type="password" name="password_confirmation" required autocomplete="new-password" placeholder="Confirm new password" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
+                                            <button type="submit" class="rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 font-semibold">
+                                                Reset Password &amp; Sign Out User
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </details>
                         </td>
-                        <td class="px-5 py-3 text-xs">{{ $u->getRoleNames()->implode(', ') ?: 'none' }}</td>
-                        <td class="px-5 py-3">
+                        <td class="px-5 py-4 align-top text-xs">{{ $u->getRoleNames()->implode(', ') ?: 'none' }}</td>
+                        <td class="px-5 py-4 align-top">
                             <form method="POST" action="{{ route('admin.users.roles.sync', $u) }}" class="flex flex-wrap gap-2 items-center text-xs">
                                 @csrf
                                 <select name="roles[]" multiple class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 h-16">
@@ -69,7 +141,11 @@
                             </form>
                         </td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="3" class="px-5 py-8 text-center text-sm text-slate-500">No users match your search.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>

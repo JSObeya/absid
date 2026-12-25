@@ -311,6 +311,10 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
 
         // Users, Roles, Executive Appointments, Settings, Audit Logs
         Route::get('/users', [OperationsAdminController::class, 'usersIndex'])->name('users.index');
+        Route::post('/users/{user}/update', [OperationsAdminController::class, 'updateUser'])->name('users.update');
+        Route::post('/users/{user}/verify-email', [OperationsAdminController::class, 'verifyUserEmail'])->name('users.verify-email');
+        Route::post('/users/{user}/send-reset-link', [OperationsAdminController::class, 'sendUserPasswordResetLink'])->name('users.send-reset-link');
+        Route::post('/users/{user}/reset-password', [OperationsAdminController::class, 'resetUserPassword'])->name('users.reset-password');
         Route::post('/users/{user}/roles', [OperationsAdminController::class, 'syncUserRoles'])->name('users.roles.sync');
         Route::post('/users/{user}/toggle-active', [OperationsAdminController::class, 'toggleUserActive'])->name('users.toggle-active');
         Route::post('/users/executive-appointments', [OperationsAdminController::class, 'storeExecutiveAppointment'])->name('users.appointments.store');
