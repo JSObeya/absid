@@ -69,6 +69,27 @@ class MemberPortalController extends Controller
         ]);
     }
 
+    public function openApplicationForm(Request $request): RedirectResponse
+    {
+        $application = $request->user()->applications()->latest('id')->first();
+
+        if ($application && $application->form_issued_at) {
+            return redirect()->route('member.application.show', $application);
+        }
+
+        if ($application) {
+            return redirect()->route('member.dashboard')->with(
+                'warning',
+                "Application {$application->reference} is currently [{$application->status->label()}]. Once your application fee is verified and authorized by the General Secretary, your online fillable form will open here automatically."
+            );
+        }
+
+        return redirect()->route('member.dashboard')->with(
+            'info',
+            'Select your membership category below to generate your application invoice and unlock the official ABSID Membership Application Form.'
+        );
+    }
+
     public function startApplication(Request $request): RedirectResponse
     {
         $validated = $request->validate([

@@ -36,15 +36,15 @@
         @endphp
         <div class="space-y-3 text-sm">
             <div>
-                <label for="org_vision" class="block text-xs font-medium mb-1">A. Vision</label>
+                <label for="org_vision" class="block text-xs font-medium mb-1">Vision</label>
                 <textarea id="org_vision" name="org_vision" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2">{{ old('org_vision', $settings['org_vision']->value ?? '') }}</textarea>
             </div>
             <div>
-                <label for="org_mission" class="block text-xs font-medium mb-1">B. Mission</label>
+                <label for="org_mission" class="block text-xs font-medium mb-1">Mission</label>
                 <textarea id="org_mission" name="org_mission" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2">{{ old('org_mission', $settings['org_mission']->value ?? '') }}</textarea>
             </div>
             <div>
-                <label for="org_objectives_text" class="block text-xs font-medium mb-1">C. Objectives (one objective per line)</label>
+                <label for="org_objectives_text" class="block text-xs font-medium mb-1">Objectives (one objective per line)</label>
                 <textarea id="org_objectives_text" name="org_objectives_text" rows="7" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2">{{ old('org_objectives_text', implode("\n", $objectivesList)) }}</textarea>
             </div>
         </div>

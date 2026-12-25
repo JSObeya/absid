@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicSiteController::class, 'home'])->name('home');
 Route::get('/about', [PublicSiteController::class, 'about'])->name('about');
 Route::get('/membership', [PublicSiteController::class, 'membership'])->name('membership.info');
+Route::get('/apply', [PublicSiteController::class, 'applyRedirect'])->name('membership.apply');
 Route::get('/membership/application-form.pdf', [PublicSiteController::class, 'downloadBlankApplicationForm'])->name('membership.form.download');
 Route::get('/directory', [PublicSiteController::class, 'directory'])->name('directory.index');
 Route::get('/directory/{member}', [PublicSiteController::class, 'directoryShow'])->name('directory.show');
@@ -137,6 +138,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa'])->group(function ()
 
     Route::prefix('member')->name('member.')->group(function () {
         Route::get('/dashboard', [MemberPortalController::class, 'dashboard'])->name('dashboard');
+        Route::get('/application-form', [MemberPortalController::class, 'openApplicationForm'])->name('application.form');
         Route::post('/application/start', [MemberPortalController::class, 'startApplication'])->name('application.start');
         Route::get('/application/{application}', [MemberPortalController::class, 'showApplicationForm'])->name('application.show');
         Route::get('/application/{application}/form.pdf', [MemberPortalController::class, 'downloadApplicationFormPdf'])->name('application.pdf');

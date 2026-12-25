@@ -21,17 +21,17 @@
     @endif
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-7">
-            <h2 class="text-lg font-bold text-[#14532D] mb-2">A. Vision</h2>
+            <h2 class="text-lg font-bold text-[#14532D] mb-2">Vision</h2>
             <p class="text-slate-700 leading-relaxed">{{ $vision }}</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-7">
-            <h2 class="text-lg font-bold text-[#14532D] mb-2">B. Mission</h2>
+            <h2 class="text-lg font-bold text-[#14532D] mb-2">Mission</h2>
             <p class="text-slate-700 leading-relaxed">{{ $mission }}</p>
         </div>
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200 p-8">
-        <h2 class="text-2xl font-bold text-[#0F172A] mb-6">C. Objectives</h2>
+        <h2 class="text-2xl font-bold text-[#0F172A] mb-6">Objectives</h2>
         <ol class="space-y-4">
             @foreach($objectives as $idx => $obj)
                 <li class="flex items-start gap-3.5">

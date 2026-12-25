@@ -113,6 +113,15 @@ class PublicSiteController extends Controller
         ]);
     }
 
+    public function applyRedirect(Request $request): RedirectResponse
+    {
+        if ($request->user()) {
+            return redirect()->route('member.application.form');
+        }
+
+        return redirect()->route('register');
+    }
+
     public function downloadBlankApplicationForm()
     {
         return $this->certificateService

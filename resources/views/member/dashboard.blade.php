@@ -41,6 +41,10 @@
                         <a href="{{ route('member.application.show', $application) }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold">
                             View Submitted Form
                         </a>
+                    @else
+                        <a href="{{ route('membership.form.download') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                            Download Blank Form (PDF)
+                        </a>
                     @endif
                     @if($unpaidInvoices->isNotEmpty())
                         <a href="{{ route('member.invoices.index') }}" class="rounded-xl bg-amber-500 hover:bg-amber-600 text-white px-4 py-2.5 text-sm font-semibold transition">
@@ -140,9 +144,14 @@
                     </select>
                 </div>
 
-                <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold px-6 py-2.5 text-sm transition">
-                    Generate Application Fee Invoice
-                </button>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold px-6 py-2.5 text-sm transition">
+                        Generate Application Fee Invoice
+                    </button>
+                    <a href="{{ route('membership.form.download') }}" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                        Preview Blank Form (PDF)
+                    </a>
+                </div>
             </form>
         </div>
     @endif

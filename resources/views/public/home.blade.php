@@ -109,13 +109,13 @@
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs">
             <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#14532D] mb-3">
-                <i data-lucide="compass" class="w-4 h-4 text-[#16A34A]"></i> A. Vision
+                <i data-lucide="compass" class="w-4 h-4 text-[#16A34A]"></i> Vision
             </div>
             <p class="text-slate-700 text-base leading-relaxed">{{ $vision }}</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs">
             <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#14532D] mb-3">
-                <i data-lucide="target" class="w-4 h-4 text-[#16A34A]"></i> B. Mission
+                <i data-lucide="target" class="w-4 h-4 text-[#16A34A]"></i> Mission
             </div>
             <p class="text-slate-700 text-base leading-relaxed">{{ $mission }}</p>
         </div>
@@ -129,7 +129,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="max-w-2xl mb-10">
             <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Seven Core Objectives</span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-1">C. Objectives</h2>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0F172A] mt-1">Objectives</h2>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             @foreach($objectives as $idx => $obj)

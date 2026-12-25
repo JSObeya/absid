@@ -163,6 +163,9 @@
                             <a href="{{ route('member.dashboard') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('member.dashboard') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                 <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Overview
                             </a>
+                            <a href="{{ route('member.application.form') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('member.application.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
+                                <i data-lucide="file-text" class="w-4 h-4"></i> Application Form
+                            </a>
                             <a href="{{ route('member.invoices.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('member.invoices.*') ? 'bg-[#14532D] text-white font-semibold' : 'hover:bg-slate-800 text-slate-300' }}">
                                 <i data-lucide="receipt" class="w-4 h-4"></i> Invoices &amp; Receipts
                             </a>

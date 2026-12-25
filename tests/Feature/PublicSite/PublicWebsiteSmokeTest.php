@@ -25,9 +25,12 @@ class PublicWebsiteSmokeTest extends TestCase
             ->assertSee('images/absid-logo.png')
             ->assertSee('favicon.ico')
             ->assertSee('Powering a Sustainable Future Through Professional Excellence.')
-            ->assertSee('A. Vision')
-            ->assertSee('B. Mission')
-            ->assertSee('C. Objectives')
+            ->assertSee('Vision')
+            ->assertSee('Mission')
+            ->assertSee('Objectives')
+            ->assertDontSee('A. Vision')
+            ->assertDontSee('B. Mission')
+            ->assertDontSee('C. Objectives')
             ->assertSee('To be a credible, professional, and technically competent body, promoting sustainable renewable-energy access, professional standards, economic development, and environmental sustainability.')
             ->assertSee('Uniting solar-energy professionals, practitioners, and businesses for capacity building, technical standards advancement, and professional development for responsible industry growth.')
             ->assertSee('To promote professionalism, competence, and ethical conduct among members without bias to tribal or religious affiliations.')
@@ -39,9 +42,12 @@ class PublicWebsiteSmokeTest extends TestCase
 
         $this->get('/about')->assertOk()
             ->assertSee('Vision, Mission, Objectives, and Membership Criteria of the Association')
-            ->assertSee('A. Vision')
-            ->assertSee('B. Mission')
-            ->assertSee('C. Objectives')
+            ->assertSee('Vision')
+            ->assertSee('Mission')
+            ->assertSee('Objectives')
+            ->assertDontSee('A. Vision')
+            ->assertDontSee('B. Mission')
+            ->assertDontSee('C. Objectives')
             ->assertSee('Eligibility')
             ->assertSee('Membership of the Association shall consist of the following three categories:')
             ->assertSee('Solar Engineers, Dealers, Installers, Technicians, and Consultants.');
@@ -240,6 +246,12 @@ class PublicWebsiteSmokeTest extends TestCase
         $this->assertSame(['Technical training', 'Standards/safety'], $profile->contribution_areas);
         $this->assertSame('Engr. Bem Akor', $profile->referee_1_name);
         $this->assertSame('Dr. Dooshima Agber', $profile->referee_2_name);
+
+        // /apply and /member/application-form navigate cleanly to the applicant's issued form
+        auth()->logout();
+        $this->get(route('membership.apply'))->assertRedirect(route('register'));
+        $this->actingAs($applicant)->get(route('membership.apply'))->assertRedirect(route('member.application.form'));
+        $this->actingAs($applicant)->get(route('member.application.form'))->assertRedirect(route('member.application.show', $app));
 
         // Pre-filled PDF available to owner and admin, forbidden to other applicants
         $this->actingAs($applicant)->get(route('member.application.pdf', $app))->assertOk()->assertHeader('content-type', 'application/pdf');
