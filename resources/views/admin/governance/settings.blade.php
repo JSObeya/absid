@@ -85,6 +85,10 @@
                 <label class="block text-xs font-medium mb-1">Official Bank Account Number</label>
                 <input type="text" name="bank_account_number" value="{{ $settings['bank_account_number']->value ?? '' }}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 font-mono">
             </div>
+            <div class="sm:col-span-2">
+                <label class="block text-xs font-medium mb-1">Manual Bank Transfer Instructions (Shown to Applicants)</label>
+                <textarea name="bank_instructions" rows="2" placeholder="e.g. Include your Invoice Number or Full Name as narration and upload your payment receipt for Finance Officer verification." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2">{{ $settings['bank_instructions']->value ?? '' }}</textarea>
+            </div>
             <label class="sm:col-span-2 flex items-center gap-2 text-xs font-semibold">
                 <input type="checkbox" name="electronic_endorsement_approved" value="1" @checked(($settings['electronic_endorsement_approved']->value ?? '1') === '1')>
                 Allow approved electronic executive endorsement acknowledgements (in addition to uploaded signed documents)

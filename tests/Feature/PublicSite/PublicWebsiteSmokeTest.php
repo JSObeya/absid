@@ -289,6 +289,34 @@ class PublicWebsiteSmokeTest extends TestCase
             ->assertViewHas('lastFocusedField', 'referee_1_name')
             ->assertSee('absidApplicationWizard', false);
 
+        // Admin configures Manual Bank Transfer details and applicants see them immediately
+        $this->actingAs($otherApplicant)
+            ->post(route('admin.finance.bank-details.update'), ['bank_name' => 'Blocked Bank'])
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->post(route('admin.finance.bank-details.update'), [
+                'bank_name' => 'Zenith Bank Plc',
+                'bank_account_name' => 'Association of Benue Solar Installers and Dealers',
+                'bank_account_number' => '1012345678',
+                'bank_instructions' => 'Use your invoice number as narration and upload receipt.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($applicant)
+            ->get(route('member.invoices.index'))
+            ->assertOk()
+            ->assertSee('Direct Bank Transfer (Alternative to Paystack)')
+            ->assertSee('Zenith Bank Plc')
+            ->assertSee('1012345678')
+            ->assertSee('Use your invoice number as narration and upload receipt.');
+
+        auth()->logout();
+        $this->get(route('membership.info'))
+            ->assertOk()
+            ->assertSee('Zenith Bank Plc')
+            ->assertSee('1012345678');
+
         // Pre-filled PDF available to owner and admin, forbidden to other applicants
         $this->actingAs($applicant)->get(route('member.application.pdf', $app))->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->actingAs($otherApplicant)->get(route('member.application.pdf', $app))->assertForbidden();

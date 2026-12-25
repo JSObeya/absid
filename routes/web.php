@@ -219,6 +219,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/finance/payments/{payment}/reject', [FinanceAdminController::class, 'rejectManual'])->name('finance.payments.reject');
         Route::post('/finance/payments/{payment}/adjustment', [FinanceAdminController::class, 'createAdjustment'])->name('finance.payments.adjustment');
         Route::post('/finance/fee-schedules/{category}', [FinanceAdminController::class, 'updateFeeSchedule'])->name('finance.fee-schedules.update');
+        Route::post('/finance/bank-details', [FinanceAdminController::class, 'updateBankDetails'])->name('finance.bank-details.update');
         Route::get('/finance/export.csv', [FinanceAdminController::class, 'exportCsv'])->name('finance.export.csv');
 
         // Members, Directory & Certificates

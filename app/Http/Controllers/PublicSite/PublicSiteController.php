@@ -110,6 +110,12 @@ class PublicSiteController extends Controller
             'trackRef' => $trackRef,
             'trackedApplication' => $trackedApplication,
             'trackThrottled' => $trackThrottled,
+            'bankDetails' => [
+                'bank_name' => (string) SystemSetting::getValue('bank_name', ''),
+                'account_name' => (string) SystemSetting::getValue('bank_account_name', ''),
+                'account_number' => (string) SystemSetting::getValue('bank_account_number', ''),
+                'instructions' => (string) SystemSetting::getValue('bank_instructions', ''),
+            ],
         ]);
     }
 

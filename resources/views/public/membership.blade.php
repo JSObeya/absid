@@ -97,6 +97,34 @@
         </div>
     </div>
 
+    {{-- Official Bank Transfer Payment Option (shown when configured by admin) --}}
+    @if(!empty($bankDetails['bank_name']) && !empty($bankDetails['account_number']))
+        <div class="bg-white rounded-2xl border border-emerald-200 p-7 shadow-xs">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Payment Options</span>
+            <h2 class="text-xl font-bold text-[#0F172A] mt-1">Pay Online (Paystack) or Direct Bank Transfer</h2>
+            <p class="text-sm text-slate-600 mt-1">
+                Applicants may settle application and post-approval registration invoices online via Paystack or via direct bank transfer into the official ABSID account below, then upload payment proof in their portal for verification.
+            </p>
+            <dl class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 text-sm">
+                <div>
+                    <dt class="text-xs text-slate-500">Bank Name</dt>
+                    <dd class="font-bold text-[#0F172A] mt-0.5">{{ $bankDetails['bank_name'] }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-500">Account Name</dt>
+                    <dd class="font-bold text-[#0F172A] mt-0.5">{{ $bankDetails['account_name'] }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-500">Account Number</dt>
+                    <dd class="font-mono font-extrabold text-[#14532D] text-base mt-0.5">{{ $bankDetails['account_number'] }}</dd>
+                </div>
+            </dl>
+            @if(!empty($bankDetails['instructions']))
+                <p class="text-xs text-slate-600 mt-3 whitespace-pre-line">{{ $bankDetails['instructions'] }}</p>
+            @endif
+        </div>
+    @endif
+
     {{-- Application Status Tracker --}}
     <div class="bg-white rounded-2xl border border-slate-200 p-8">
         <h2 class="text-xl font-bold text-[#0F172A]">Track Application Status</h2>

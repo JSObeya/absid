@@ -9,6 +9,7 @@ use App\Models\FinancialAdjustment;
 use App\Models\MembershipCategory;
 use App\Models\MembershipFeeSchedule;
 use App\Models\Payment;
+use App\Models\SystemSetting;
 use App\Services\Finance\PaymentService;
 use App\Services\Security\AuditLogService;
 use Illuminate\Http\RedirectResponse;
@@ -44,7 +45,36 @@ class FinanceAdminController extends Controller
             'totalVerifiedKobo' => (int) Payment::where('status', PaymentStatus::Verified->value)->sum('amount_kobo'),
             'categories' => MembershipCategory::with('activeFeeSchedule')->orderBy('sort_order')->get(),
             'adjustments' => FinancialAdjustment::with(['payment', 'approver'])->latest('created_at')->limit(10)->get(),
+            'bankDetails' => [
+                'bank_name' => (string) SystemSetting::getValue('bank_name', ''),
+                'account_name' => (string) SystemSetting::getValue('bank_account_name', ''),
+                'account_number' => (string) SystemSetting::getValue('bank_account_number', ''),
+                'instructions' => (string) SystemSetting::getValue('bank_instructions', ''),
+            ],
         ]);
+    }
+
+    public function updateBankDetails(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->canAny(['settings.manage', 'finance.manage_fee_schedules']), 403);
+
+        $validated = $request->validate([
+            'bank_name' => ['nullable', 'string', 'max:150'],
+            'bank_account_name' => ['nullable', 'string', 'max:180'],
+            'bank_account_number' => ['nullable', 'string', 'max:40'],
+            'bank_instructions' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        foreach (['bank_name', 'bank_account_name', 'bank_account_number', 'bank_instructions'] as $key) {
+            SystemSetting::setValue($key, trim((string) ($validated[$key] ?? '')), 'governance', 'string', true, $request->user()->id);
+        }
+
+        $this->audit->log('finance.bank_details_updated', null, null, [
+            'bank_name' => trim((string) ($validated['bank_name'] ?? '')),
+            'has_account_number' => trim((string) ($validated['bank_account_number'] ?? '')) !== '',
+        ], $request->user());
+
+        return back()->with('success', 'Official Manual Bank Transfer details updated and published for applicants.');
     }
 
     public function approveManual(Request $request, Payment $payment): RedirectResponse

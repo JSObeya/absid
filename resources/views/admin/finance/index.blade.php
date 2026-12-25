@@ -111,6 +111,37 @@
     </div>
     <div>{{ $payments->links() }}</div>
 
+    @canany(['settings.manage', 'finance.manage_fee_schedules'])
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+            <h2 class="font-bold text-base mb-1">Official Manual Bank Transfer Details</h2>
+            <p class="text-xs text-slate-500 mb-4">Displayed to applicants on their Invoices &amp; Payments screen (and the Membership page) as an alternative to Paystack.</p>
+            <form method="POST" action="{{ route('admin.finance.bank-details.update') }}" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                @csrf
+                <div>
+                    <label for="fin_bank_name" class="block text-xs font-semibold mb-1">Bank Name</label>
+                    <input id="fin_bank_name" type="text" name="bank_name" value="{{ old('bank_name', $bankDetails['bank_name'] ?? '') }}" placeholder="e.g. First Bank of Nigeria" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">
+                </div>
+                <div>
+                    <label for="fin_bank_account_name" class="block text-xs font-semibold mb-1">Account Name</label>
+                    <input id="fin_bank_account_name" type="text" name="bank_account_name" value="{{ old('bank_account_name', $bankDetails['account_name'] ?? '') }}" placeholder="e.g. Association of Benue Solar Installers and Dealers" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">
+                </div>
+                <div>
+                    <label for="fin_bank_account_number" class="block text-xs font-semibold mb-1">Account Number</label>
+                    <input id="fin_bank_account_number" type="text" name="bank_account_number" value="{{ old('bank_account_number', $bankDetails['account_number'] ?? '') }}" placeholder="e.g. 0123456789" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm font-mono">
+                </div>
+                <div class="md:col-span-3">
+                    <label for="fin_bank_instructions" class="block text-xs font-semibold mb-1">Transfer Instructions for Applicants (Optional)</label>
+                    <textarea id="fin_bank_instructions" name="bank_instructions" rows="2" placeholder="e.g. Use your Invoice Number or Full Name as transfer narration, then upload your transfer receipt below for verification." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm">{{ old('bank_instructions', $bankDetails['instructions'] ?? '') }}</textarea>
+                </div>
+                <div class="md:col-span-3">
+                    <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold px-5 py-2 text-xs transition">
+                        Save Bank Transfer Details
+                    </button>
+                </div>
+            </form>
+        </div>
+    @endcanany
+
     @can('finance.manage_fee_schedules')
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
             <h2 class="font-bold text-base mb-3">Governed Fee Schedules (Historical Invoices Preserved)</h2>
