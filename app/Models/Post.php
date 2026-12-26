@@ -4,9 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Post extends Model
 {
+    use SoftDeletes;
     protected $fillable = [
         'reviewer_id', 'expires_at', 'tags', 'indexable', 'social_image_id',
         'title', 'slug', 'category', 'excerpt', 'body', 'featured_image',

@@ -4,9 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class TechnicalResource extends Model
 {
+    use SoftDeletes;
     public const TYPES = ['article', 'pdf', 'link', 'video', 'training_handout', 'checklist', 'maintenance', 'case_study', 'troubleshooting', 'diagram', 'tool', 'regulatory', 'manufacturer'];
 
     protected $fillable = [

@@ -4,9 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MediaItem extends Model
 {
+    use SoftDeletes;
     protected $fillable = [
         'gallery_album_id', 'clearance', 'title', 'caption', 'alt_text', 'file_path', 'album',
         'is_illustrative', 'is_published', 'uploaded_by', 'source', 'position', 'archived_at', 'mime', 'bytes',

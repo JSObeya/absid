@@ -3,8 +3,10 @@
 @section('page_title', 'Content Management, News & Public Enquiries')
 
 @section('content')
-@php($defaults=\App\Models\SystemSetting::getValue('website_defaults',[]))
-@php($extraCategories=array_filter(array_map('trim',explode(',',$defaults['categories']??'technical_article,press_release,conference_report,partner_activity'))))
+@php
+    $defaults = \App\Models\SystemSetting::getValue('website_defaults', []);
+    $extraCategories = array_filter(array_map('trim', explode(',', $defaults['categories'] ?? 'technical_article,press_release,conference_report,partner_activity')));
+@endphp
 @can('cms.publish')
 <details class="rounded-xl border p-4">
 <summary>Website SEO and article categories</summary>
@@ -133,6 +135,10 @@
                                             <button type="submit" class="rounded bg-slate-600 text-white px-2 py-0.5 text-[11px] font-semibold">Archive</button>
                                         </form>
                                     @endif
+                                    <form method="POST" action="{{ route('admin.cms.posts.delete', $p) }}" onsubmit="return confirm('Move this article to Trash? You can restore it later.');">
+                                        @csrf
+                                        <button type="submit" class="rounded border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 px-2 py-0.5 text-[11px] font-semibold">Trash</button>
+                                    </form>
                                 @endcan
                             </div>
                         </div>
@@ -272,6 +278,12 @@
                                             <button type="submit" class="rounded bg-slate-600 text-white px-2 py-0.5 text-[11px] font-semibold">Archive</button>
                                         </form>
                                     @endif
+                                    @if(!$pg->is_system_page && !$pg->isSitePage())
+                                        <form method="POST" action="{{ route('admin.cms.pages.delete', $pg) }}" onsubmit="return confirm('Move this page to Trash? You can restore it later.');">
+                                            @csrf
+                                            <button type="submit" class="rounded border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 px-2 py-0.5 text-[11px] font-semibold">Trash</button>
+                                        </form>
+                                    @endif
                                 @endcan
                             </div>
                         </div>
@@ -340,6 +352,10 @@
                                         <button type="submit" class="rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold">
                                             {{ $fq->is_published ? 'Hide' : 'Publish' }}
                                         </button>
+                                    </form>
+                                    <form method="POST" action="{{ route('admin.cms.faqs.delete', $fq) }}" onsubmit="return confirm('Move this FAQ to Trash? You can restore it later.');">
+                                        @csrf
+                                        <button type="submit" class="rounded border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 px-2 py-0.5 text-[11px] font-semibold">Trash</button>
                                     </form>
                                 @endcan
                             </div>
@@ -446,5 +462,50 @@
             <div class="mt-4">{{ $tickets->links() }}</div>
         </div>
     </div>
+
+    {{-- Soft-Deleted CMS Content & Restore --}}
+    @can('cms.publish')
+        @php
+            $trashedTotal = ($trashedPosts ?? collect())->count() + ($trashedPages ?? collect())->count() + ($trashedFaqs ?? collect())->count();
+        @endphp
+        @if($trashedTotal > 0)
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+                <details open>
+                    <summary class="cursor-pointer font-bold text-sm text-slate-700 dark:text-slate-200">
+                        Trashed CMS Content ({{ $trashedTotal }}) — Restore as Draft
+                    </summary>
+                    <div class="mt-4 divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                        @foreach($trashedPosts as $tp)
+                            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                <span><strong class="uppercase text-[10px] text-slate-500 mr-1.5">Post</strong> {{ $tp->title }} <span class="text-slate-400">&bull; Trashed {{ $tp->deleted_at?->diffForHumans() }}</span></span>
+                                <form method="POST" action="{{ route('admin.cms.trash.restore', ['posts', $tp->id]) }}">
+                                    @csrf
+                                    <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1 font-semibold">Restore</button>
+                                </form>
+                            </div>
+                        @endforeach
+                        @foreach($trashedPages as $tpg)
+                            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                <span><strong class="uppercase text-[10px] text-slate-500 mr-1.5">Page</strong> {{ $tpg->title }} <span class="text-slate-400">&bull; Trashed {{ $tpg->deleted_at?->diffForHumans() }}</span></span>
+                                <form method="POST" action="{{ route('admin.cms.trash.restore', ['pages', $tpg->id]) }}">
+                                    @csrf
+                                    <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1 font-semibold">Restore</button>
+                                </form>
+                            </div>
+                        @endforeach
+                        @foreach($trashedFaqs as $tfq)
+                            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                <span><strong class="uppercase text-[10px] text-slate-500 mr-1.5">FAQ</strong> {{ $tfq->question }} <span class="text-slate-400">&bull; Trashed {{ $tfq->deleted_at?->diffForHumans() }}</span></span>
+                                <form method="POST" action="{{ route('admin.cms.trash.restore', ['faqs', $tfq->id]) }}">
+                                    @csrf
+                                    <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1 font-semibold">Restore</button>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
+                </details>
+            </div>
+        @endif
+    @endcan
 </div>
 @endsection

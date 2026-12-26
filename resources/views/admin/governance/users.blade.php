@@ -179,6 +179,12 @@
                                             {{ $u->is_active ? 'Deactivate Account' : 'Reactivate Account' }}
                                         </button>
                                     </form>
+                                    <form method="POST" action="{{ route('admin.users.delete', $u) }}" onsubmit="return confirm('Move {{ addslashes($u->name) }} to Trash? Active sessions and Executive Appointments will be revoked, and the account can be restored later.');">
+                                        @csrf
+                                        <button type="submit" class="font-semibold text-rose-700 dark:text-rose-400 hover:underline">
+                                            Move to Trash
+                                        </button>
+                                    </form>
                                 @endif
                                 @if(!$u->hasVerifiedEmail())
                                     <form method="POST" action="{{ route('admin.users.verify-email', $u) }}">
@@ -247,5 +253,37 @@
         </table>
     </div>
     <div>{{ $users->links() }}</div>
+
+    {{-- Soft-Deleted (Trashed) Users & Restore --}}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+        <details @if(($trashedUsers ?? collect())->isNotEmpty()) open @endif>
+            <summary class="cursor-pointer font-bold text-sm text-slate-700 dark:text-slate-200">
+                Trashed User Accounts ({{ ($trashedUsers ?? collect())->count() }})
+            </summary>
+            @if(($trashedUsers ?? collect())->isNotEmpty())
+                <div class="mt-4 divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                    @foreach($trashedUsers as $tu)
+                        <div class="py-3 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <p class="font-bold">{{ $tu->name }} <span class="font-normal text-slate-500">({{ $tu->email }})</span></p>
+                                <p class="text-[11px] text-slate-500">
+                                    Roles: {{ $tu->getRoleNames()->implode(', ') ?: 'none' }}
+                                    &bull; Trashed {{ $tu->deleted_at?->diffForHumans() }} ({{ $tu->deleted_at?->format('d M Y H:i') }} UTC)
+                                </p>
+                            </div>
+                            <form method="POST" action="{{ route('admin.users.restore', $tu->id) }}">
+                                @csrf
+                                <button type="submit" class="rounded-lg bg-[#14532D] hover:bg-[#16A34A] text-white px-3 py-1.5 text-xs font-semibold">
+                                    Restore Account
+                                </button>
+                            </form>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <p class="mt-3 text-xs text-slate-500">No soft-deleted user accounts in Trash.</p>
+            @endif
+        </details>
+    </div>
 </div>
 @endsection

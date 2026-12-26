@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Services\Security\HtmlSanitizerService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Page extends Model
 {
+    use SoftDeletes;
     public const SITE_PAGE_ROUTES = [
         'home' => 'home',
         'about' => 'about',

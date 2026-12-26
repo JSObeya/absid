@@ -249,6 +249,14 @@
                 </div>
 
                 <div class="flex items-center gap-2">
+                    <a href="{{ route('member.notifications.index') }}" class="relative p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Notifications" aria-label="Notifications ({{ $unreadNotifications }} unread)">
+                        <i data-lucide="bell" class="w-4 h-4"></i>
+                        @if($unreadNotifications > 0)
+                            <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FACC15] text-[#0F172A] text-[10px] font-extrabold flex items-center justify-center leading-none">
+                                {{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}
+                            </span>
+                        @endif
+                    </a>
                     <button type="button" onclick="window.toggleAbsidTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Toggle light/dark mode" aria-label="Toggle light or dark mode">
                         <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
                         <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-[#FACC15]"></i>

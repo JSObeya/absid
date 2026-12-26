@@ -590,8 +590,15 @@ class MemberPortalController extends Controller
 
     public function notificationsIndex(Request $request): View
     {
+        $user = $request->user();
+        $prefs = $user->notification_preferences ?? [];
+
         return view('member.notifications', [
-            'notifications' => $request->user()->notifications()->paginate(15),
+            'notifications' => $user->notifications()->paginate(15),
+            'unreadCount' => $user->unreadNotifications()->count(),
+            'emailEnabled' => ($prefs['email_enabled'] ?? true) !== false,
+            'canBroadcast' => $user->canAny(['users.manage_roles', 'cms.publish']),
+            'categories' => MembershipCategory::orderBy('id')->get(),
         ]);
     }
 
@@ -600,6 +607,29 @@ class MemberPortalController extends Controller
         $request->user()->unreadNotifications->markAsRead();
 
         return back()->with('success', 'All notifications marked as read.');
+    }
+
+    public function markSingleNotificationRead(Request $request, string $notification): RedirectResponse
+    {
+        $item = $request->user()->notifications()->whereKey($notification)->firstOrFail();
+        if (! $item->read_at) {
+            $item->markAsRead();
+        }
+
+        return back()->with('success', 'Notification marked as read.');
+    }
+
+    public function updateNotificationPreferences(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $prefs = $user->notification_preferences ?? [];
+        $prefs['email_enabled'] = $request->boolean('email_enabled');
+
+        $user->update(['notification_preferences' => $prefs]);
+
+        return back()->with('success', $prefs['email_enabled']
+            ? 'Email notifications enabled (in addition to in-portal alerts).'
+            : 'Email notifications paused — you will still receive in-portal alerts.');
     }
 
     public function supportIndex(Request $request): View

@@ -155,6 +155,8 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa'])->group(function ()
 
         Route::get('/notifications', [MemberPortalController::class, 'notificationsIndex'])->name('notifications.index');
         Route::post('/notifications/read', [MemberPortalController::class, 'markNotificationsRead'])->name('notifications.read');
+        Route::post('/notifications/{notification}/read', [MemberPortalController::class, 'markSingleNotificationRead'])->name('notifications.read-one');
+        Route::post('/notifications/preferences', [MemberPortalController::class, 'updateNotificationPreferences'])->name('notifications.preferences');
 
         Route::get('/support', [MemberPortalController::class, 'supportIndex'])->name('support.index');
         Route::post('/support', [MemberPortalController::class, 'storeSupportTicket'])->name('support.store');
@@ -246,6 +248,8 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         // Training, Resources, Partners, Welfare, CMS
         Route::get('/training', [OperationsAdminController::class, 'trainingIndex'])->name('training.index');
         Route::post('/training', [OperationsAdminController::class, 'storeTraining'])->name('training.store');
+        Route::post('/training/{programme}/delete', [OperationsAdminController::class, 'softDeleteTraining'])->name('training.delete');
+        Route::post('/training/{id}/restore', [OperationsAdminController::class, 'restoreTraining'])->whereNumber('id')->name('training.restore');
         Route::get('/training/{programme}/registrations', [OperationsAdminController::class, 'trainingRegistrations'])->name('training.registrations');
         Route::post('/training/registrations/{registration}/attend', [OperationsAdminController::class, 'markAttendance'])->name('training.attend');
         Route::get('/training/{programme}/export.csv', [OperationsAdminController::class, 'exportTrainingAttendanceCsv'])->name('training.export.csv');
@@ -288,6 +292,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/cms/posts/{post}/publish', [OperationsAdminController::class, 'publishPost'])->middleware(EditorialTransaction::class)->name('cms.posts.publish');
         Route::post('/cms/posts/{post}/unpublish', [OperationsAdminController::class, 'unpublishPost'])->middleware(EditorialTransaction::class)->name('cms.posts.unpublish');
         Route::post('/cms/posts/{post}/archive', [OperationsAdminController::class, 'archivePost'])->middleware(EditorialTransaction::class)->name('cms.posts.archive');
+        Route::post('/cms/posts/{post}/delete', [OperationsAdminController::class, 'softDeletePost'])->middleware(EditorialTransaction::class)->name('cms.posts.delete');
 
         Route::post('/cms/pages', [OperationsAdminController::class, 'storePage'])->middleware(EditorialTransaction::class)->name('cms.pages.store');
         Route::get('/cms/pages/{page}/edit', [OperationsAdminController::class, 'editPage'])->name('cms.pages.edit');
@@ -296,6 +301,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/cms/pages/{page}/publish', [OperationsAdminController::class, 'publishPage'])->middleware(EditorialTransaction::class)->name('cms.pages.publish');
         Route::post('/cms/pages/{page}/unpublish', [OperationsAdminController::class, 'unpublishPage'])->middleware(EditorialTransaction::class)->name('cms.pages.unpublish');
         Route::post('/cms/pages/{page}/archive', [OperationsAdminController::class, 'archivePage'])->middleware(EditorialTransaction::class)->name('cms.pages.archive');
+        Route::post('/cms/pages/{page}/delete', [OperationsAdminController::class, 'softDeletePage'])->middleware(EditorialTransaction::class)->name('cms.pages.delete');
 
         Route::middleware('permission:cms.manage|cms.media.manage')->controller(MediaLibraryController::class)->group(function () {
             Route::get('/cms/media', 'index')->name('cms.media.index');
@@ -307,6 +313,11 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/cms/faqs/{faq}/update', [OperationsAdminController::class, 'updateFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.update');
         Route::post('/cms/faqs/{faq}/toggle', [OperationsAdminController::class, 'toggleFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.toggle');
         Route::post('/cms/faqs/{faq}/reorder', [OperationsAdminController::class, 'reorderFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.reorder');
+        Route::post('/cms/faqs/{faq}/delete', [OperationsAdminController::class, 'softDeleteFaq'])->middleware(EditorialTransaction::class)->name('cms.faqs.delete');
+        Route::post('/cms/trash/{kind}/{id}/restore', [OperationsAdminController::class, 'restoreCmsItem'])
+            ->whereIn('kind', ['posts', 'pages', 'faqs'])
+            ->whereNumber('id')
+            ->name('cms.trash.restore');
         Route::post('/cms/enquiries/{enquiry}/resolve', [OperationsAdminController::class, 'resolveEnquiry'])->name('cms.enquiries.resolve');
         Route::post('/cms/tickets/{ticket}/reply', [OperationsAdminController::class, 'replySupportTicket'])->name('cms.tickets.reply');
         Route::post('/cms/profile/{appointment}', [OperationsAdminController::class,'approveProfile'])->name('cms.profile');
@@ -321,11 +332,16 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
         Route::post('/users/{user}/reset-password', [OperationsAdminController::class, 'resetUserPassword'])->name('users.reset-password');
         Route::post('/users/{user}/roles', [OperationsAdminController::class, 'syncUserRoles'])->name('users.roles.sync');
         Route::post('/users/{user}/toggle-active', [OperationsAdminController::class, 'toggleUserActive'])->name('users.toggle-active');
+        Route::post('/users/{user}/delete', [OperationsAdminController::class, 'softDeleteUser'])->name('users.delete');
+        Route::post('/users/{id}/restore', [OperationsAdminController::class, 'restoreUser'])->whereNumber('id')->name('users.restore');
         Route::post('/users/executive-appointments', [OperationsAdminController::class, 'storeExecutiveAppointment'])->name('users.appointments.store');
         Route::post('/users/executive-appointments/{appointment}/toggle', [OperationsAdminController::class, 'toggleExecutiveAppointment'])->name('users.appointments.toggle');
 
         Route::get('/settings', [OperationsAdminController::class, 'settingsIndex'])->name('settings.index');
         Route::post('/settings', [OperationsAdminController::class, 'updateSettings'])->name('settings.update');
 
+        Route::post('/notifications/broadcast', [OperationsAdminController::class, 'sendBroadcastNotification'])->name('notifications.broadcast');
+
         Route::get('/audit-logs', [OperationsAdminController::class, 'auditIndex'])->name('audit.index');
+        Route::get('/audit-logs/export.csv', [OperationsAdminController::class, 'exportAuditCsv'])->name('audit.export.csv');
     });

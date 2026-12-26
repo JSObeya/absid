@@ -22,15 +22,18 @@ use App\Models\TechnicalResource;
 use App\Models\TrainingProgramme;
 use App\Models\User;
 use App\Models\WelfareCase;
+use App\Notifications\PortalEventNotification;
 use App\Services\Document\PrivateFileService;
 use App\Services\Membership\RegistrationCompletionService;
 use App\Services\Operations\WelfareService;
 use App\Services\Security\AuditLogService;
 use App\Services\Security\HtmlSanitizerService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
@@ -52,7 +55,32 @@ class OperationsAdminController extends Controller
 
         return view('admin.operations.training', [
             'programmes' => TrainingProgramme::withCount('registrations')->latest('starts_at')->paginate(12),
+            'trashedProgrammes' => TrainingProgramme::onlyTrashed()->latest('deleted_at')->limit(20)->get(),
         ]);
+    }
+
+    public function softDeleteTraining(Request $request, TrainingProgramme $programme): RedirectResponse
+    {
+        abort_unless($request->user()->can('training.manage'), 403);
+
+        $title = $programme->title;
+        $programme->delete();
+
+        $this->audit->log('training.soft_deleted', $programme, ['status' => $programme->status], ['title' => $title, 'deleted_at' => now()->toIso8601String()], $request->user());
+
+        return back()->with('success', "Training programme [{$title}] moved to Trash. You can restore it anytime.");
+    }
+
+    public function restoreTraining(Request $request, int $id): RedirectResponse
+    {
+        abort_unless($request->user()->can('training.manage'), 403);
+
+        $programme = TrainingProgramme::onlyTrashed()->findOrFail($id);
+        $programme->restore();
+
+        $this->audit->log('training.restored', $programme, null, ['title' => $programme->title], $request->user());
+
+        return back()->with('success', "Training programme [{$programme->title}] restored.");
     }
 
     public function storeTraining(Request $request): RedirectResponse
@@ -381,6 +409,9 @@ class OperationsAdminController extends Controller
             'pages' => $pages,
             'posts' => $posts,
             'faqs' => $faqs,
+            'trashedPosts' => Post::onlyTrashed()->latest('deleted_at')->limit(20)->get(),
+            'trashedPages' => Page::onlyTrashed()->latest('deleted_at')->limit(20)->get(),
+            'trashedFaqs' => Faq::onlyTrashed()->latest('deleted_at')->limit(20)->get(),
             'mediaItems' => MediaItem::latest()->paginate(12, ['*'], 'media_page')->withQueryString(),
             'publishedMediaImages' => MediaItem::where('is_published', true)
                 ->whereNull('archived_at')
@@ -393,6 +424,78 @@ class OperationsAdminController extends Controller
             'cmsSearch' => $search,
             'cmsStatus' => $status,
         ]);
+    }
+
+    public function softDeletePost(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $title = $post->title;
+        $oldStatus = $post->status;
+        $post->update(['status' => 'archived', 'published_at' => null, 'approved_by' => null]);
+        $post->delete();
+
+        $this->audit->log('cms.post_soft_deleted', $post, ['status' => $oldStatus], ['title' => $title], $request->user());
+
+        return back()->with('success', "Article [{$title}] moved to Trash. You can restore it anytime.");
+    }
+
+    public function softDeletePage(Request $request, Page $page): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        if ($page->is_system_page || $page->isSitePage()) {
+            return back()->with('error', "Core system page [{$page->title}] cannot be moved to Trash.");
+        }
+
+        $title = $page->title;
+        $oldStatus = $page->status;
+        $page->update(['status' => 'archived', 'published_at' => null, 'approved_by' => null]);
+        $page->delete();
+
+        $this->audit->log('cms.page_soft_deleted', $page, ['status' => $oldStatus], ['title' => $title, 'slug' => $page->slug], $request->user());
+
+        return back()->with('success', "Page [{$title}] moved to Trash. You can restore it anytime.");
+    }
+
+    public function softDeleteFaq(Request $request, Faq $faq): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $question = $faq->question;
+        $faq->update(['is_published' => false]);
+        $faq->delete();
+
+        $this->audit->log('cms.faq_soft_deleted', $faq, null, ['question' => $question], $request->user());
+
+        return back()->with('success', 'FAQ moved to Trash. You can restore it anytime.');
+    }
+
+    public function restoreCmsItem(Request $request, string $kind, int $id): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.publish'), 403);
+
+        $modelClass = match ($kind) {
+            'posts' => Post::class,
+            'pages' => Page::class,
+            'faqs' => Faq::class,
+            default => abort(404),
+        };
+
+        $item = $modelClass::onlyTrashed()->findOrFail($id);
+        $item->restore();
+
+        if ($kind === 'faqs') {
+            $item->update(['is_published' => false]);
+            $label = $item->question;
+        } else {
+            $item->update(['status' => 'draft', 'published_at' => null, 'approved_by' => null]);
+            $label = $item->title;
+        }
+
+        $this->audit->log("cms.{$kind}_restored", $item, null, ['label' => $label], $request->user());
+
+        return back()->with('success', "Restored [{$label}] as a draft.");
     }
 
     public function updatePost(Request $request, Post $post): RedirectResponse
@@ -1010,6 +1113,7 @@ class OperationsAdminController extends Controller
 
         return view('admin.governance.users', [
             'users' => $users,
+            'trashedUsers' => User::onlyTrashed()->with('roles')->latest('deleted_at')->get(),
             'allUsers' => User::orderBy('name')->get(['id', 'name', 'email']),
             'roles' => Role::orderBy('name')->get(),
             'appointments' => ExecutiveAppointment::with('user')->latest()->get(),
@@ -1122,6 +1226,16 @@ class OperationsAdminController extends Controller
         if ($result['appointment']) {
             $notes[] = 'Executive Appointment recorded';
         }
+
+        // Queue welcome in-portal & email notification (non-blocking via database queue)
+        $roleLabels = collect($validated['roles'])->map(fn ($r) => ucwords(str_replace('_', ' ', $r)))->implode(', ');
+        $createdUser->notify(new PortalEventNotification(
+            'Welcome to the ABSID Portal',
+            "Your ABSID official/user account has been registered with role(s): {$roleLabels}. Sign in to access your portal dashboard.",
+            'Open Portal',
+            route('login'),
+            'account'
+        ));
 
         $suffix = $notes !== [] ? ' ('.implode('; ', $notes).')' : '';
 
@@ -1257,6 +1371,15 @@ class OperationsAdminController extends Controller
 
         $this->audit->log('security.user_roles_updated', $user, ['roles' => $old], ['roles' => $validated['roles'] ?? []], $request->user());
 
+        $newLabels = collect($validated['roles'] ?? [])->map(fn ($r) => ucwords(str_replace('_', ' ', $r)))->implode(', ') ?: 'None';
+        $user->notify(new PortalEventNotification(
+            'Account Roles Updated',
+            "An administrator has updated your ABSID portal roles to: {$newLabels}.",
+            'View Dashboard',
+            $user->can('admin.access') ? route('admin.dashboard') : route('member.dashboard'),
+            'security'
+        ));
+
         return back()->with('success', "Roles updated for {$user->name}.");
     }
 
@@ -1282,6 +1405,16 @@ class OperationsAdminController extends Controller
 
         $this->audit->log('governance.executive_appointed', $appt, null, $validated, $request->user());
 
+        if ($appt->user) {
+            $appt->user->notify(new PortalEventNotification(
+                'Executive Council Appointment Recorded',
+                "Your active Executive Council appointment as {$appt->title} has been recorded on the ABSID portal.",
+                'Open Admin Portal',
+                route('admin.dashboard'),
+                'governance'
+            ));
+        }
+
         return back()->with('success', 'Active Executive Council appointment recorded.');
     }
 
@@ -1298,6 +1431,18 @@ class OperationsAdminController extends Controller
         $this->audit->log('governance.executive_appointment_toggled', $appointment, null, [
             'is_active' => $nextActive,
         ], $request->user());
+
+        if ($appointment->user) {
+            $appointment->user->notify(new PortalEventNotification(
+                $nextActive ? 'Executive Appointment Reactivated' : 'Executive Appointment Deactivated',
+                $nextActive
+                    ? "Your Executive Council appointment as {$appointment->title} has been reactivated."
+                    : "Your Executive Council appointment as {$appointment->title} has been marked ended.",
+                'Open Portal',
+                route('member.notifications.index'),
+                'governance'
+            ));
+        }
 
         return back()->with('success', $nextActive ? 'Executive appointment reactivated.' : 'Executive appointment deactivated (endorsement authority revoked).');
     }
@@ -1325,6 +1470,135 @@ class OperationsAdminController extends Controller
         $this->audit->log('security.user_status_toggled', $user, null, ['is_active' => $user->is_active], $request->user());
 
         return back()->with('success', $user->is_active ? "User {$user->name} activated." : "User {$user->name} deactivated and active sessions invalidated.");
+    }
+
+    public function softDeleteUser(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        if ($user->id === $request->user()->id) {
+            return back()->with('error', 'You cannot soft-delete your own account.');
+        }
+
+        if ($user->hasRole('super_admin')) {
+            $otherSuperAdmins = User::role('super_admin')->where('id', '!=', $user->id)->where('is_active', true)->count();
+            if ($otherSuperAdmins === 0) {
+                return back()->with('error', 'Cannot soft-delete the last active Super Administrator account.');
+            }
+        }
+
+        DB::transaction(function () use ($request, $user) {
+            $user->is_active = false;
+            $user->setRememberToken(Str::random(60));
+            $user->save();
+
+            $user->executiveAppointments()->where('is_active', true)->update([
+                'is_active' => false,
+                'ended_at' => now()->toDateString(),
+            ]);
+
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->delete();
+            }
+
+            $user->delete();
+
+            $this->audit->log('security.user_soft_deleted', $user, ['is_active' => true], [
+                'email' => $user->email,
+                'name' => $user->name,
+                'deleted_at' => $user->deleted_at?->toIso8601String(),
+            ], $request->user());
+        });
+
+        $superAdmins = User::role('super_admin')->where('id', '!=', $request->user()->id)->get();
+        if ($superAdmins->isNotEmpty()) {
+            Notification::send($superAdmins, new PortalEventNotification(
+                'User Account Soft-Deleted',
+                "{$request->user()->name} moved user account {$user->name} ({$user->email}) to Trash.",
+                'Review Users',
+                route('admin.users.index'),
+                'security'
+            ));
+        }
+
+        return redirect()->route('admin.users.index')->with('success', "User [{$user->name}] moved to Trash and sessions invalidated. You can restore the account anytime.");
+    }
+
+    public function restoreUser(Request $request, int $id): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        $user = User::onlyTrashed()->findOrFail($id);
+        $user->restore();
+        $user->forceFill(['is_active' => true])->save();
+
+        $this->audit->log('security.user_restored', $user, ['deleted' => true], [
+            'email' => $user->email,
+            'name' => $user->name,
+            'is_active' => true,
+        ], $request->user());
+
+        $user->notify(new PortalEventNotification(
+            'Account Restored',
+            'Your ABSID portal account has been restored and reactivated by an administrator.',
+            'Sign In',
+            route('login'),
+            'security'
+        ));
+
+        return redirect()->route('admin.users.index')->with('success', "User [{$user->name}] restored and reactivated.");
+    }
+
+    public function sendBroadcastNotification(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->canAny(['users.manage_roles', 'cms.publish']), 403);
+
+        $validated = $request->validate([
+            'audience' => ['required', 'in:all_active_members,officials,category,all_users'],
+            'category_id' => ['required_if:audience,category', 'nullable', 'integer', 'exists:membership_categories,id'],
+            'title' => ['required', 'string', 'max:160'],
+            'message' => ['required', 'string', 'max:2000'],
+            'action_label' => ['nullable', 'string', 'max:60'],
+            'action_url' => ['nullable', 'url:http,https', 'max:500'],
+        ]);
+
+        $recipients = match ($validated['audience']) {
+            'all_active_members' => User::where('is_active', true)
+                ->whereHas('member', fn ($q) => $q->where('status', 'active'))
+                ->get(),
+            'officials' => User::where('is_active', true)
+                ->permission('admin.access')
+                ->get(),
+            'category' => User::where('is_active', true)
+                ->whereHas('member', fn ($q) => $q->where('status', 'active')->where('membership_category_id', $validated['category_id']))
+                ->get(),
+            'all_users' => User::where('is_active', true)->get(),
+        };
+
+        if ($recipients->isEmpty()) {
+            return back()->with('warning', 'No active recipients matched the selected audience.');
+        }
+
+        $notification = new PortalEventNotification(
+            trim($validated['title']),
+            trim($validated['message']),
+            ! empty($validated['action_label']) ? trim($validated['action_label']) : null,
+            ! empty($validated['action_url']) ? trim($validated['action_url']) : null,
+            'announcement'
+        );
+
+        Notification::send($recipients, $notification);
+
+        $this->audit->log('notification.broadcast_sent', null, null, [
+            'audience' => $validated['audience'],
+            'category_id' => $validated['category_id'] ?? null,
+            'recipient_count' => $recipients->count(),
+            'title' => trim($validated['title']),
+        ], $request->user());
+
+        return back()->with('success', "Queued portal & email notification for {$recipients->count()} recipient(s).");
     }
 
     // --- SYSTEM SETTINGS ---
@@ -1411,12 +1685,68 @@ class OperationsAdminController extends Controller
     {
         abort_unless($request->user()->can('audit_logs.view'), 403);
 
+        $query = $this->filteredAuditQuery($request);
+
         return view('admin.governance.audit', [
-            'logs' => AuditLog::with('actor')
-                ->when($request->query('event'), fn ($q, $e) => $q->where('event', 'like', "%{$e}%"))
-                ->latest('created_at')
-                ->paginate(25)
-                ->withQueryString(),
+            'logs' => $query->latest('created_at')->paginate(25)->withQueryString(),
+            'totalMatching' => (clone $query)->count(),
+            'filters' => [
+                'event' => (string) $request->query('event', ''),
+                'category' => (string) $request->query('category', ''),
+                'actor' => (string) $request->query('actor', ''),
+                'date_from' => (string) $request->query('date_from', ''),
+                'date_to' => (string) $request->query('date_to', ''),
+            ],
         ]);
+    }
+
+    public function exportAuditCsv(Request $request): StreamedResponse
+    {
+        abort_unless($request->user()->can('audit_logs.view'), 403);
+
+        $rows = $this->filteredAuditQuery($request)->latest('created_at')->limit(5000)->get();
+
+        $this->audit->log('audit.exported_csv', null, null, [
+            'row_count' => $rows->count(),
+            'filters' => $request->only(['event', 'category', 'actor', 'date_from', 'date_to']),
+        ], $request->user());
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Timestamp (UTC)', 'Event', 'Actor', 'Entity Type', 'Entity ID', 'IP Address', 'Old Values', 'New Values']);
+            foreach ($rows as $log) {
+                fputcsv($out, [
+                    $log->created_at?->toIso8601String(),
+                    $log->event,
+                    $log->actor_name,
+                    $log->auditable_type ? class_basename($log->auditable_type) : '',
+                    $log->auditable_id ?? '',
+                    $log->ip_address ?: 'CLI',
+                    $log->old_values ? json_encode($log->old_values) : '',
+                    $log->new_values ? json_encode($log->new_values) : '',
+                ]);
+            }
+            fclose($out);
+        }, 'absid-audit-logs-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    private function filteredAuditQuery(Request $request): Builder
+    {
+        $event = trim((string) $request->query('event', ''));
+        $category = trim((string) $request->query('category', ''));
+        $actor = trim((string) $request->query('actor', ''));
+        $dateFrom = trim((string) $request->query('date_from', ''));
+        $dateTo = trim((string) $request->query('date_to', ''));
+
+        return AuditLog::query()
+            ->with('actor')
+            ->when($event !== '', fn ($q) => $q->where('event', 'like', "%{$event}%"))
+            ->when($category !== '', fn ($q) => $q->where('event', 'like', "{$category}.%"))
+            ->when($actor !== '', fn ($q) => $q->where(function ($sub) use ($actor) {
+                $sub->where('actor_name', 'like', "%{$actor}%")
+                    ->orWhereHas('actor', fn ($u) => $u->withTrashed()->where('email', 'like', "%{$actor}%"));
+            }))
+            ->when($dateFrom !== '', fn ($q) => $q->where('created_at', '>=', Carbon::parse($dateFrom, 'Africa/Lagos')->startOfDay()->utc()))
+            ->when($dateTo !== '', fn ($q) => $q->where('created_at', '<=', Carbon::parse($dateTo, 'Africa/Lagos')->endOfDay()->utc()));
     }
 }

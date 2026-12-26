@@ -4,9 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Announcement extends Model
 {
+    use SoftDeletes;
     public const AUDIENCES = ['public', 'members', 'PRO', 'ASS', 'HON', 'applicants', 'executives'];
 
     public const CATEGORIES = ['general', 'membership', 'training', 'executive', 'safety', 'conference', 'regulatory'];

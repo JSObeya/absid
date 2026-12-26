@@ -44,9 +44,13 @@
                         <p class="font-bold">{{ $p->title }}</p>
                         <p class="text-xs text-slate-500">{{ $p->starts_at->format('d M Y, H:i') }} &bull; {{ $p->registrations_count }} registered &bull; {{ strtoupper($p->status) }}</p>
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                         <a href="{{ route('admin.training.registrations', $p) }}" class="rounded-lg bg-[#14532D] text-white px-3 py-1.5 text-xs font-semibold">Attendance</a>
                         <a href="{{ route('admin.training.export.csv', $p) }}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold">CSV</a>
+                        <form method="POST" action="{{ route('admin.training.delete', $p) }}" onsubmit="return confirm('Move this training programme to Trash? It can be restored later.');">
+                            @csrf
+                            <button type="submit" class="rounded-lg border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 px-2.5 py-1.5 text-xs font-semibold">Trash</button>
+                        </form>
                     </div>
                 </div>
             @empty
@@ -54,6 +58,28 @@
             @endforelse
         </div>
         <div class="mt-4">{{ $programmes->links() }}</div>
+
+        @if(($trashedProgrammes ?? collect())->isNotEmpty())
+            <details class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <summary class="cursor-pointer text-xs font-bold text-slate-600 dark:text-slate-300">
+                    Trashed Programmes ({{ $trashedProgrammes->count() }}) — Restore Anytime
+                </summary>
+                <div class="mt-3 divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                    @foreach($trashedProgrammes as $tp)
+                        <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="font-semibold">{{ $tp->title }}</p>
+                                <p class="text-[11px] text-slate-500">Trashed {{ $tp->deleted_at?->diffForHumans() }}</p>
+                            </div>
+                            <form method="POST" action="{{ route('admin.training.restore', $tp->id) }}">
+                                @csrf
+                                <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1 font-semibold">Restore</button>
+                            </form>
+                        </div>
+                    @endforeach
+                </div>
+            </details>
+        @endif
     </div>
 </div>
 @endsection
