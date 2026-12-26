@@ -6,7 +6,7 @@
 <div class="space-y-6">
     {{-- Register New Official / User Account --}}
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-        <details @if($errors->hasAny(['name', 'email', 'phone', 'password', 'roles', 'appointment_title'])) open @endif>
+        <details @if(isset($errors) && $errors->hasAny(['name', 'email', 'phone', 'password', 'roles', 'appointment_title'])) open @endif>
             <summary class="cursor-pointer flex items-center justify-between gap-3">
                 <div>
                     <h2 class="font-bold text-base text-[#14532D] dark:text-emerald-400">+ Register New Official / User Account</h2>

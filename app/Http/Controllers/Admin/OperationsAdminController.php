@@ -1125,7 +1125,9 @@ class OperationsAdminController extends Controller
 
         $suffix = $notes !== [] ? ' ('.implode('; ', $notes).')' : '';
 
-        return back()->with('success', "Official/user account created for {$createdUser->name}{$suffix}.");
+        return redirect()
+            ->route('admin.users.index')
+            ->with('success', "Official/user account created for {$createdUser->name}{$suffix}.");
     }
 
     public function updateUser(Request $request, User $user): RedirectResponse
