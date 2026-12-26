@@ -22,6 +22,9 @@ use App\Models\ResourceCategory;
 use App\Models\SystemSetting;
 use App\Models\TechnicalResource;
 use App\Models\TrainingProgramme;
+use App\Models\User;
+use App\Notifications\ContactEnquiryAlertNotification;
+use App\Notifications\PortalEventNotification;
 use App\Services\Analytics\DashboardAnalyticsService;
 use App\Services\Document\CertificateService;
 use App\Services\Finance\InvoiceService;
@@ -29,6 +32,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -199,12 +203,23 @@ class PublicSiteController extends Controller
             'message' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
 
-        ContactEnquiry::create([
+        $enquiry = ContactEnquiry::create([
             ...$validated,
             'target_member_id' => $member->id,
             'status' => 'new',
             'ip_address' => $request->ip(),
         ]);
+
+        if ($member->user && $member->user->is_active) {
+            $phoneNote = ! empty($enquiry->phone) ? " | Phone: {$enquiry->phone}" : '';
+            $member->user->notify(new PortalEventNotification(
+                'New Directory Enquiry: '.$enquiry->subject,
+                "From {$enquiry->name} ({$enquiry->email}{$phoneNote}): ".Str::limit($enquiry->message, 280),
+                'View Notifications',
+                route('member.notifications.index'),
+                'enquiry'
+            ));
+        }
 
         return back()->with('success', 'Your enquiry has been logged and forwarded to the listed ABSID member.');
     }
@@ -486,11 +501,32 @@ class PublicSiteController extends Controller
             'message' => ['required', 'string', 'min:10', 'max:3000'],
         ]);
 
-        ContactEnquiry::create([
+        $enquiry = ContactEnquiry::create([
             ...$validated,
             'status' => 'new',
             'ip_address' => $request->ip(),
         ]);
+
+        // Notify active Secretariat / CMS officials in-portal (bell + email)
+        $officials = User::where('is_active', true)->permission('cms.manage')->get();
+        if ($officials->isNotEmpty()) {
+            $phoneNote = ! empty($enquiry->phone) ? " | Phone: {$enquiry->phone}" : '';
+            Notification::send($officials, new PortalEventNotification(
+                'New Contact Enquiry: '.$enquiry->subject,
+                "From {$enquiry->name} ({$enquiry->email}{$phoneNote}): ".Str::limit($enquiry->message, 280),
+                'View in Enquiries',
+                route('admin.cms.index').'#enquiries',
+                'enquiry'
+            ));
+        }
+
+        // Forward full enquiry with Reply-To directly to configured Secretariat email (unless already notified as an official)
+        $secretariatEmail = strtolower(trim((string) SystemSetting::getValue('contact_email', '')));
+        $officialEmails = $officials->pluck('email')->map(fn ($e) => strtolower(trim((string) $e)))->all();
+        if ($secretariatEmail !== '' && filter_var($secretariatEmail, FILTER_VALIDATE_EMAIL) && ! in_array($secretariatEmail, $officialEmails, true)) {
+            Notification::route('mail', $secretariatEmail)
+                ->notify(new ContactEnquiryAlertNotification($enquiry));
+        }
 
         return back()->with('success', 'Thank you for contacting ABSID. Your enquiry has been received.');
     }

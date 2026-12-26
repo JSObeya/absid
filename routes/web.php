@@ -319,6 +319,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
             ->whereNumber('id')
             ->name('cms.trash.restore');
         Route::post('/cms/enquiries/{enquiry}/resolve', [OperationsAdminController::class, 'resolveEnquiry'])->name('cms.enquiries.resolve');
+        Route::post('/cms/enquiries/{enquiry}/reply', [OperationsAdminController::class, 'replyEnquiry'])->name('cms.enquiries.reply');
         Route::post('/cms/tickets/{ticket}/reply', [OperationsAdminController::class, 'replySupportTicket'])->name('cms.tickets.reply');
         Route::post('/cms/profile/{appointment}', [OperationsAdminController::class,'approveProfile'])->name('cms.profile');
         Route::post('/cms/announcements', [OperationsAdminController::class, 'storeAnnouncement'])->name('cms.announcements.store');

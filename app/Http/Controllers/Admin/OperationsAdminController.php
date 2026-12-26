@@ -22,6 +22,7 @@ use App\Models\TechnicalResource;
 use App\Models\TrainingProgramme;
 use App\Models\User;
 use App\Models\WelfareCase;
+use App\Notifications\ContactEnquiryReplyNotification;
 use App\Notifications\PortalEventNotification;
 use App\Services\Document\PrivateFileService;
 use App\Services\Membership\RegistrationCompletionService;
@@ -418,7 +419,7 @@ class OperationsAdminController extends Controller
                 ->where('mime', 'like', 'image/%')
                 ->orderBy('title')
                 ->get(['id', 'title', 'alt_text', 'is_illustrative']),
-            'enquiries' => ContactEnquiry::latest()->paginate(10, ['*'], 'enquiries_page')->withQueryString(),
+            'enquiries' => ContactEnquiry::with('targetMember')->latest()->paginate(10, ['*'], 'enquiries_page')->withQueryString(),
             'tickets' => SupportTicket::with('user')->latest()->paginate(10, ['*'], 'tickets_page')->withQueryString(),
             'announcements' => Announcement::latest()->limit(10)->get(),
             'cmsSearch' => $search,
@@ -853,7 +854,42 @@ class OperationsAdminController extends Controller
         abort_unless($request->user()->can('cms.manage'), 403);
         $enquiry->update(['status' => 'resolved']);
 
+        $this->audit->log('cms.enquiry_resolved', $enquiry, null, [
+            'subject' => $enquiry->subject,
+            'email' => $enquiry->email,
+        ], $request->user());
+
         return back()->with('success', 'Enquiry marked as resolved.');
+    }
+
+    public function replyEnquiry(Request $request, ContactEnquiry $enquiry): RedirectResponse
+    {
+        abort_unless($request->user()->can('cms.manage'), 403);
+
+        $validated = $request->validate([
+            'reply_message' => ['required', 'string', 'min:5', 'max:3000'],
+            'mark_resolved' => ['nullable', 'boolean'],
+        ]);
+
+        Notification::route('mail', [$enquiry->email => $enquiry->name])
+            ->notify(new ContactEnquiryReplyNotification(
+                $enquiry,
+                trim($validated['reply_message']),
+                $request->user()->name
+            ));
+
+        $markedResolved = $request->boolean('mark_resolved', true);
+        if ($markedResolved && $enquiry->status !== 'resolved') {
+            $enquiry->update(['status' => 'resolved']);
+        }
+
+        $this->audit->log('cms.enquiry_replied', $enquiry, null, [
+            'subject' => $enquiry->subject,
+            'recipient_email' => $enquiry->email,
+            'marked_resolved' => $markedResolved,
+        ], $request->user());
+
+        return back()->with('success', "Reply queued to {$enquiry->name} ({$enquiry->email})".($markedResolved ? ' and enquiry marked resolved.' : '.'));
     }
 
     public function replySupportTicket(Request $request, SupportTicket $ticket): RedirectResponse

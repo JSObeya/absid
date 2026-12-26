@@ -411,23 +411,57 @@
         </div>
 
         {{-- Recent Contact Enquiries --}}
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+        <div id="enquiries" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
             <h2 class="font-bold text-base mb-4">Contact &amp; Directory Enquiries ({{ $enquiries->total() }})</h2>
             <div class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
                 @forelse($enquiries as $eq)
-                    <div class="py-2.5 flex items-start justify-between gap-3">
-                        <div>
-                            <p class="font-bold">{{ $eq->subject }} <span class="font-normal text-slate-500">— {{ $eq->name }} ({{ $eq->email }})</span></p>
-                            <p class="text-slate-600 dark:text-slate-400 mt-0.5">{{ $eq->message }}</p>
+                    <div class="py-3 space-y-2">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {{ $eq->status === 'resolved' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' }}">
+                                        {{ $eq->status }}
+                                    </span>
+                                    <p class="font-bold">{{ $eq->subject }}</p>
+                                    @if($eq->targetMember)
+                                        <span class="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-300">Directory: {{ $eq->targetMember->display_name }}</span>
+                                    @endif
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-1">
+                                    <strong>{{ $eq->name }}</strong>
+                                    &bull; <a href="mailto:{{ $eq->email }}" class="underline hover:text-[#14532D] dark:hover:text-emerald-400">{{ $eq->email }}</a>
+                                    @if($eq->phone)
+                                        &bull; <a href="tel:{{ $eq->phone }}" class="underline hover:text-[#14532D] dark:hover:text-emerald-400">{{ $eq->phone }}</a>
+                                    @endif
+                                    &bull; {{ $eq->created_at?->format('d M Y, H:i') }}
+                                </p>
+                                <p class="text-slate-700 dark:text-slate-300 mt-1.5 whitespace-pre-line">{{ $eq->message }}</p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                @if($eq->status !== 'resolved')
+                                    <form method="POST" action="{{ route('admin.cms.enquiries.resolve', $eq) }}">
+                                        @csrf
+                                        <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 font-semibold">Resolve</button>
+                                    </form>
+                                @endif
+                            </div>
                         </div>
-                        @if($eq->status !== 'resolved')
-                            <form method="POST" action="{{ route('admin.cms.enquiries.resolve', $eq) }}">
+
+                        <details class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5">
+                            <summary class="cursor-pointer text-[11px] font-semibold text-[#14532D] dark:text-emerald-400">Reply by Email</summary>
+                            <form method="POST" action="{{ route('admin.cms.enquiries.reply', $eq) }}" class="mt-2 space-y-2">
                                 @csrf
-                                <button type="submit" class="rounded-lg bg-emerald-600 text-white px-2.5 py-1 font-semibold">Resolve</button>
+                                <textarea name="reply_message" rows="3" required minlength="5" maxlength="3000" placeholder="Write official ABSID Secretariat response to {{ $eq->name }}..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"></textarea>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                        <input type="hidden" name="mark_resolved" value="0">
+                                        <input type="checkbox" name="mark_resolved" value="1" checked>
+                                        Mark enquiry as resolved
+                                    </label>
+                                    <button type="submit" class="rounded-lg bg-[#14532D] hover:bg-[#16A34A] text-white px-3 py-1 font-semibold">Send Reply</button>
+                                </div>
                             </form>
-                        @else
-                            <span class="text-emerald-600 font-semibold">Resolved</span>
-                        @endif
+                        </details>
                     </div>
                 @empty
                     <p class="text-slate-500">No enquiries received yet.</p>
