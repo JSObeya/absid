@@ -137,7 +137,7 @@ class MemberAndDocumentAdminController extends Controller
             ->get();
 
         return view('admin.certificates.index', [
-            'templates' => DocumentTemplate::orderBy('type')->get(),
+            'templates' => DocumentTemplate::orderBy('type')->orderByDesc('version')->get(),
             'signatories' => AuthorizedSignatory::orderByDesc('is_active')->orderBy('sort_order')->get(),
             'signatoryHistory' => $signatoryHistory,
             'certificates' => MembershipCertificate::with(['member.category'])->latest('issued_at')->paginate(15, ['*'], 'certs_page')->withQueryString(),
@@ -146,6 +146,145 @@ class MemberAndDocumentAdminController extends Controller
             'readiness' => $readiness,
             'canIssueProduction' => $readiness['certificate_ready'] || $readiness['id_card_individual_ready'] || $readiness['id_card_business_ready'],
         ]);
+    }
+
+    public function previewTemplate(Request $request, DocumentTemplate $template)
+    {
+        abort_unless($request->user()->can('certificates.issue') || $request->user()->can('certificates.approve_templates'), 403);
+
+        return $this->certificates->generateTemplateSamplePdf($template)
+            ->stream("absid-sample-{$template->type}-v{$template->version}.pdf");
+    }
+
+    public function storeTemplate(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('certificates.approve_templates'), 403);
+
+        $validated = $request->validate([
+            'type' => ['required', 'in:certificate,id_card,id_card_business'],
+            'name' => ['required', 'string', 'max:120'],
+            'background_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg', 'extensions:png,jpg,jpeg', 'max:5120'],
+            'front_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg', 'extensions:png,jpg,jpeg', 'max:4096'],
+            'back_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg', 'extensions:png,jpg,jpeg', 'max:4096'],
+            'hide_default_frame' => ['nullable', 'boolean'],
+            'hide_default_header' => ['nullable', 'boolean'],
+        ]);
+
+        $type = $validated['type'];
+        $nextVersion = ((int) DocumentTemplate::where('type', $type)->max('version')) + 1;
+
+        $config = $type === 'certificate'
+            ? ['orientation' => 'landscape', 'paper' => 'a4', 'border_color' => '#14532D', 'accent_color' => '#FACC15']
+            : ['width_mm' => 85.60, 'height_mm' => 53.98, 'accent_color' => $type === 'id_card_business' ? '#14532D' : '#16A34A'];
+
+        try {
+            if ($type === 'certificate' && $request->hasFile('background_image')) {
+                $stored = $this->privateFiles->store($request->file('background_image'), 'templates/certificate', ['image/png', 'image/jpeg'], 5120);
+                $config['background_path'] = $stored['path'];
+                $config['hide_default_frame'] = $request->has('hide_default_frame') ? $request->boolean('hide_default_frame') : true;
+            }
+            if ($type !== 'certificate' && $request->hasFile('front_image')) {
+                $stored = $this->privateFiles->store($request->file('front_image'), 'templates/id-cards', ['image/png', 'image/jpeg'], 4096);
+                $config['front_background_path'] = $stored['path'];
+                $config['hide_default_header'] = $request->boolean('hide_default_header');
+            }
+            if ($type !== 'certificate' && $request->hasFile('back_image')) {
+                $stored = $this->privateFiles->store($request->file('back_image'), 'templates/id-cards', ['image/png', 'image/jpeg'], 4096);
+                $config['back_background_path'] = $stored['path'];
+            }
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        $template = DocumentTemplate::create([
+            'type' => $type,
+            'name' => trim($validated['name']),
+            'version' => $nextVersion,
+            'config' => $config,
+            'is_approved' => false,
+            'is_active' => true,
+        ]);
+
+        $this->audit->log('document_template.created', $template, null, [
+            'type' => $template->type,
+            'version' => $template->version,
+            'has_custom_artwork' => ! empty($config['background_path']) || ! empty($config['front_background_path']) || ! empty($config['back_background_path']),
+        ], $request->user());
+
+        return back()->with('success', "Custom template [{$template->name}] (v{$template->version}) created as Draft. Preview the sample PDF before approving.");
+    }
+
+    public function uploadTemplateAssets(Request $request, DocumentTemplate $template): RedirectResponse
+    {
+        abort_unless($request->user()->can('certificates.approve_templates'), 403);
+
+        $validated = $request->validate([
+            'name' => ['nullable', 'string', 'max:120'],
+            'background_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg', 'extensions:png,jpg,jpeg', 'max:5120'],
+            'front_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg', 'extensions:png,jpg,jpeg', 'max:4096'],
+            'back_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg', 'extensions:png,jpg,jpeg', 'max:4096'],
+            'hide_default_frame' => ['nullable', 'boolean'],
+            'hide_default_header' => ['nullable', 'boolean'],
+            'remove_background' => ['nullable', 'boolean'],
+            'remove_front' => ['nullable', 'boolean'],
+            'remove_back' => ['nullable', 'boolean'],
+        ]);
+
+        $config = $template->config ?? [];
+        $old = ['name' => $template->name, 'version' => $template->version, 'is_approved' => $template->is_approved];
+
+        try {
+            if ($template->type === 'certificate') {
+                if ($request->hasFile('background_image')) {
+                    $stored = $this->privateFiles->store($request->file('background_image'), 'templates/certificate', ['image/png', 'image/jpeg'], 5120);
+                    $config['background_path'] = $stored['path'];
+                    $config['hide_default_frame'] = $request->boolean('hide_default_frame', true);
+                } elseif ($request->boolean('remove_background')) {
+                    unset($config['background_path']);
+                    $config['hide_default_frame'] = false;
+                } else {
+                    $config['hide_default_frame'] = $request->boolean('hide_default_frame');
+                }
+            } else {
+                if ($request->hasFile('front_image')) {
+                    $stored = $this->privateFiles->store($request->file('front_image'), 'templates/id-cards', ['image/png', 'image/jpeg'], 4096);
+                    $config['front_background_path'] = $stored['path'];
+                } elseif ($request->boolean('remove_front')) {
+                    unset($config['front_background_path']);
+                }
+
+                if ($request->hasFile('back_image')) {
+                    $stored = $this->privateFiles->store($request->file('back_image'), 'templates/id-cards', ['image/png', 'image/jpeg'], 4096);
+                    $config['back_background_path'] = $stored['path'];
+                } elseif ($request->boolean('remove_back')) {
+                    unset($config['back_background_path']);
+                }
+
+                $config['hide_default_header'] = $request->boolean('hide_default_header');
+            }
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        $nextVersion = ((int) DocumentTemplate::where('type', $template->type)->max('version')) + 1;
+        $template->update([
+            'name' => ! empty($validated['name']) ? trim($validated['name']) : $template->name,
+            'version' => $nextVersion,
+            'config' => $config,
+            'is_approved' => false,
+            'approved_by' => null,
+            'approved_at' => null,
+        ]);
+
+        $this->audit->log('document_template.updated', $template, $old, [
+            'type' => $template->type,
+            'version' => $template->version,
+            'has_background' => ! empty($config['background_path']),
+            'has_front' => ! empty($config['front_background_path']),
+            'has_back' => ! empty($config['back_background_path']),
+        ], $request->user());
+
+        return back()->with('success', "Template [{$template->name}] updated to v{$template->version} (Draft). Click Preview Sample PDF to verify before approving.");
     }
 
     public function approveTemplate(Request $request, DocumentTemplate $template): RedirectResponse

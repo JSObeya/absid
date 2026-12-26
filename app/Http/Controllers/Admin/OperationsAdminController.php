@@ -382,6 +382,11 @@ class OperationsAdminController extends Controller
             'posts' => $posts,
             'faqs' => $faqs,
             'mediaItems' => MediaItem::latest()->paginate(12, ['*'], 'media_page')->withQueryString(),
+            'publishedMediaImages' => MediaItem::where('is_published', true)
+                ->whereNull('archived_at')
+                ->where('mime', 'like', 'image/%')
+                ->orderBy('title')
+                ->get(['id', 'title', 'alt_text', 'is_illustrative']),
             'enquiries' => ContactEnquiry::latest()->paginate(10, ['*'], 'enquiries_page')->withQueryString(),
             'tickets' => SupportTicket::with('user')->latest()->paginate(10, ['*'], 'tickets_page')->withQueryString(),
             'announcements' => Announcement::latest()->limit(10)->get(),
@@ -400,6 +405,11 @@ class OperationsAdminController extends Controller
             'excerpt' => ['nullable', 'string', 'max:500'],
             'body' => ['required', 'string'],
             'status' => ['required', 'in:draft,pending_review,published,archived'],
+            'featured_image_file' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:4096'],
+            'featured_media_id' => ['nullable', 'integer', 'exists:media_items,id'],
+            'featured_image_alt' => ['nullable', 'string', 'max:255'],
+            'featured_image_illustrative' => ['nullable', 'boolean'],
+            'remove_featured_image' => ['nullable', 'boolean'],
         ]);
 
         $status = $validated['status'];
@@ -409,15 +419,24 @@ class OperationsAdminController extends Controller
 
         abort_if($post->reviewer_id && $status === 'published', 409, 'Submit edits for assigned review.');
         abort_if(in_array($post->status, ['published','approved','scheduled','archived']) && ! $request->user()->can('cms.publish'), 403);
+
+        $cover = $this->resolvePostFeaturedImage($request, $validated, $post, $status);
+
         $post->update([
             'title' => trim($validated['title']),
             'category' => $validated['category'],
             'excerpt' => $validated['excerpt'] ?? null,
             'body' => $this->sanitizer->sanitize($validated['body']),
+            'featured_image' => $cover['featured_image'],
+            'featured_image_alt' => $cover['featured_image_alt'],
             'status' => $status,
             'published_at' => $status === 'published' ? ($post->published_at ?? now()) : $post->published_at,
             'approved_by' => $status === 'published' ? $request->user()->id : null,
         ]);
+
+        if ($status === 'published') {
+            $this->publishPostFeaturedMedia($post);
+        }
 
         $this->audit->log('cms.post_updated', $post, null, ['status' => $status], $request->user());
 
@@ -443,6 +462,8 @@ class OperationsAdminController extends Controller
             'published_at' => $post->published_at ?? now(),
             'approved_by' => $post->approved_by ?? $request->user()->id,
         ]);
+
+        $this->publishPostFeaturedMedia($post);
 
         $this->audit->log('cms.post_published', $post, null, ['title' => $post->title], $request->user());
 
@@ -763,9 +784,14 @@ class OperationsAdminController extends Controller
             'excerpt' => ['nullable', 'string', 'max:500'],
             'body' => ['required', 'string'],
             'status' => ['required', 'in:draft,pending_review,published'],
+            'featured_image_file' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:4096'],
+            'featured_media_id' => ['nullable', 'integer', 'exists:media_items,id'],
+            'featured_image_alt' => ['nullable', 'string', 'max:255'],
+            'featured_image_illustrative' => ['nullable', 'boolean'],
         ]);
 
         $status = ($validated['status'] === 'published' && ! $request->user()->can('cms.publish')) ? 'pending_review' : $validated['status'];
+        $cover = $this->resolvePostFeaturedImage($request, $validated, null, $status);
 
         $post = Post::create([
             'title' => $validated['title'],
@@ -773,6 +799,8 @@ class OperationsAdminController extends Controller
             'category' => $validated['category'],
             'excerpt' => $validated['excerpt'] ?? null,
             'body' => $this->sanitizer->sanitize($validated['body']),
+            'featured_image' => $cover['featured_image'],
+            'featured_image_alt' => $cover['featured_image_alt'],
             'status' => $status,
             'published_at' => $status === 'published' ? now() : null,
             'author_id' => $request->user()->id,
@@ -782,6 +810,82 @@ class OperationsAdminController extends Controller
         $this->audit->log('cms.post_created', $post, null, ['status' => $status], $request->user());
 
         return back()->with('success', "Article [{$post->title}] saved ({$status}).");
+    }
+
+    /**
+     * Resolve cover image changes for a new or updated news article.
+     *
+     * @return array{featured_image: ?string, featured_image_alt: ?string}
+     */
+    private function resolvePostFeaturedImage(Request $request, array $validated, ?Post $existingPost, string $status): array
+    {
+        $altInput = isset($validated['featured_image_alt']) ? trim((string) $validated['featured_image_alt']) : '';
+
+        if ($request->hasFile('featured_image_file')) {
+            $stored = app(\App\Services\GalleryImageService::class)->store($request->file('featured_image_file'));
+            $publishImage = $status === 'published' && $request->user()->can('cms.publish');
+            $altText = $altInput !== '' ? $altInput : trim($validated['title']);
+
+            $media = MediaItem::create($stored + [
+                'title' => Str::limit(trim($validated['title']), 150, '').' — Cover',
+                'alt_text' => $altText,
+                'clearance' => $publishImage ? 'Uploaded as news article cover image' : null,
+                'is_illustrative' => $request->boolean('featured_image_illustrative'),
+                'is_published' => $publishImage,
+                'uploaded_by' => $request->user()->id,
+            ]);
+
+            $this->audit->log('cms.media_uploaded', $media, null, [
+                'title' => $media->title,
+                'published' => $media->is_published,
+                'source' => 'post_featured_image',
+            ], $request->user());
+
+            return [
+                'featured_image' => route('media.file', $media, false),
+                'featured_image_alt' => $altText,
+            ];
+        }
+
+        if ($existingPost && $request->boolean('remove_featured_image')) {
+            return [
+                'featured_image' => null,
+                'featured_image_alt' => null,
+            ];
+        }
+
+        if ($request->filled('featured_media_id')) {
+            $media = MediaItem::where('is_published', true)
+                ->whereNull('archived_at')
+                ->where('mime', 'like', 'image/%')
+                ->findOrFail($request->integer('featured_media_id'));
+
+            return [
+                'featured_image' => route('media.file', $media, false),
+                'featured_image_alt' => $altInput !== '' ? $altInput : ($media->alt_text ?: trim($validated['title'])),
+            ];
+        }
+
+        return [
+            'featured_image' => $existingPost?->featured_image,
+            'featured_image_alt' => $altInput !== '' ? $altInput : $existingPost?->featured_image_alt,
+        ];
+    }
+
+    private function publishPostFeaturedMedia(Post $post): void
+    {
+        $mediaId = $post->featuredMediaId();
+        if (! $mediaId) {
+            return;
+        }
+
+        $media = MediaItem::whereKey($mediaId)->whereNull('archived_at')->first();
+        if ($media && ! $media->is_published) {
+            $media->update([
+                'is_published' => true,
+                'clearance' => $media->clearance ?: 'Published as news article cover image',
+            ]);
+        }
     }
 
     public function storePage(Request $request): RedirectResponse

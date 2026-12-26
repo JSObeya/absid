@@ -11,11 +11,14 @@
     @endif
     <a href="{{ route('news.index') }}" class="text-sm font-medium text-[#14532D] hover:underline">&larr; All News &amp; Announcements</a>
     <article class="mt-6 bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        @if($post->featured_image)
+        @if($post->featuredImageUrl())
             <figure class="bg-slate-900">
-                <img src="{{ asset($post->featured_image) }}" alt="{{ $post->featured_image_alt ?: $post->title }}" class="w-full max-h-[420px] object-cover">
+                <img src="{{ $post->featuredImageUrl() }}" alt="{{ $post->featured_image_alt ?: $post->title }}" class="w-full max-h-[420px] object-cover">
                 <figcaption class="px-6 py-2 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                    Illustrative renewable-energy graphic &mdash; {{ $post->featured_image_alt ?: $post->title }}
+                    @if($post->featuredImageIsIllustrative())
+                        Illustrative renewable-energy graphic &mdash;
+                    @endif
+                    {{ $post->featured_image_alt ?: $post->title }}
                 </figcaption>
             </figure>
         @endif

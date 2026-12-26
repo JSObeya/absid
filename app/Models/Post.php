@@ -33,6 +33,51 @@ class Post extends Model
         return $this->belongsTo(User::class, 'author_id');
     }
 
+    public function featuredMediaId(): ?int
+    {
+        if (! $this->featured_image) {
+            return null;
+        }
+
+        if (preg_match('~/media/files/(\d+)\z~', $this->featured_image, $matches)) {
+            return (int) $matches[1];
+        }
+
+        return null;
+    }
+
+    public function featuredImageUrl(): ?string
+    {
+        if (! $this->featured_image) {
+            return null;
+        }
+
+        if (str_starts_with($this->featured_image, 'http://')
+            || str_starts_with($this->featured_image, 'https://')
+            || str_starts_with($this->featured_image, '/')) {
+            return $this->featured_image;
+        }
+
+        return asset($this->featured_image);
+    }
+
+    public function featuredImageIsIllustrative(): bool
+    {
+        if (! $this->featured_image) {
+            return false;
+        }
+
+        if (str_starts_with($this->featured_image, 'images/news/')) {
+            return true;
+        }
+
+        if ($mediaId = $this->featuredMediaId()) {
+            return (bool) MediaItem::whereKey($mediaId)->value('is_illustrative');
+        }
+
+        return false;
+    }
+
     public function scopePublished($query)
     {
         return $query->unexpired()->where('status', 'published')

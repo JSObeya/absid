@@ -106,7 +106,9 @@ class MediaLibraryController extends Controller
                 foreach ([Page::class, Post::class] as $model) {
                     $used = $model::where('social_image_id', $item->id)->orWhere('body', 'like', '%'.$item->file_path.'%')
                         ->orWhere('body', 'like', '%/media/files/'.$item->id.'%')
-                        ->when($model === Post::class, fn ($q) => $q->orWhere('featured_image', $item->file_path))->exists();
+                        ->when($model === Post::class, fn ($q) => $q->orWhere('featured_image', $item->file_path)
+                            ->orWhere('featured_image', '/media/files/'.$item->id)
+                            ->orWhere('featured_image', 'like', '%/media/files/'.$item->id))->exists();
                     abort_if($used, 409, 'This asset is referenced by content.');
                 }
             }

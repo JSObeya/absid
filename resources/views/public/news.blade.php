@@ -25,10 +25,12 @@
         @forelse($posts as $post)
             <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col justify-between shadow-xs hover:border-[#16A34A] transition">
                 <div>
-                    @if($post->featured_image)
+                    @if($post->featuredImageUrl())
                         <a href="{{ route('news.show', $post->slug) }}" class="block relative aspect-video bg-slate-900 overflow-hidden">
-                            <img src="{{ asset($post->featured_image) }}" alt="{{ $post->featured_image_alt ?: $post->title }}" loading="lazy" class="w-full h-full object-cover">
-                            <span class="absolute bottom-2 right-2 rounded bg-slate-900/75 px-2 py-0.5 text-[10px] font-medium text-slate-200">Illustrative Image</span>
+                            <img src="{{ $post->featuredImageUrl() }}" alt="{{ $post->featured_image_alt ?: $post->title }}" loading="lazy" class="w-full h-full object-cover">
+                            @if($post->featuredImageIsIllustrative())
+                                <span class="absolute bottom-2 right-2 rounded bg-slate-900/75 px-2 py-0.5 text-[10px] font-medium text-slate-200">Illustrative Image</span>
+                            @endif
                         </a>
                     @endif
                     <div class="p-6">

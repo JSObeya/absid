@@ -267,8 +267,8 @@
         </div>
         @forelse($latestPosts as $post)
             <a href="{{ route('news.show', $post->slug) }}" class="flex items-start gap-3 py-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 rounded-lg px-2 -mx-2 transition">
-                @if($post->featured_image)
-                    <img src="{{ asset($post->featured_image) }}" alt="{{ $post->featured_image_alt ?: $post->title }}" loading="lazy" class="w-16 h-12 rounded-lg object-cover shrink-0 mt-0.5">
+                @if($post->featuredImageUrl())
+                    <img src="{{ $post->featuredImageUrl() }}" alt="{{ $post->featured_image_alt ?: $post->title }}" loading="lazy" class="w-16 h-12 rounded-lg object-cover shrink-0 mt-0.5">
                 @endif
                 <div class="min-w-0">
                     <p class="text-xs text-slate-500">{{ $post->published_at?->format('d M Y') }} &bull; {{ ucfirst(str_replace('_', ' ', $post->category)) }}</p>

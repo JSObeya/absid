@@ -48,7 +48,7 @@
             <h2 class="font-bold text-base mb-4" id="posts">News Articles &amp; Announcements ({{ $posts->total() }})</h2>
             <details class="mb-5 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
                 <summary class="cursor-pointer text-xs font-bold text-[#14532D] dark:text-emerald-400">+ Create New Article / Announcement</summary>
-                <form method="POST" action="{{ route('admin.cms.posts.store') }}" class="mt-3 space-y-3 text-sm">
+                <form method="POST" action="{{ route('admin.cms.posts.store') }}" enctype="multipart/form-data" class="mt-3 space-y-3 text-sm">
                     @csrf
                     <input type="text" name="title" required placeholder="Article Headline" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
                     <div class="grid grid-cols-2 gap-2">
@@ -67,6 +67,29 @@
                         </select>
                     </div>
                     <input type="text" name="excerpt" placeholder="Short SEO Excerpt" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                    <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 space-y-2 text-xs">
+                        <p class="font-semibold text-slate-700 dark:text-slate-300">Featured Cover Image (Optional)</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <label class="block">
+                                <span class="text-[11px] text-slate-600 dark:text-slate-400">Upload Image (JPG, PNG, WebP, max 4 MB)</span>
+                                <input type="file" name="featured_image_file" accept=".jpg,.jpeg,.png,.webp" class="mt-1 block w-full text-xs">
+                            </label>
+                            <label class="block">
+                                <span class="text-[11px] text-slate-600 dark:text-slate-400">Or Select from Media Library</span>
+                                <select name="featured_media_id" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs">
+                                    <option value="">-- None --</option>
+                                    @foreach($publishedMediaImages as $img)
+                                        <option value="{{ $img->id }}">{{ $img->title }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        </div>
+                        <input type="text" name="featured_image_alt" placeholder="Cover image alt text (accessible description)" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs">
+                        <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                            <input type="checkbox" name="featured_image_illustrative" value="1">
+                            Mark uploaded image as illustrative graphic
+                        </label>
+                    </div>
                     <textarea data-rich-editor name="body" rows="4" required placeholder="Article body (HTML is automatically sanitized against XSS)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"></textarea>
                     <button type="submit" class="rounded-xl bg-[#14532D] text-white font-semibold px-5 py-2 text-sm">Save Article</button>
                 </form>
@@ -115,7 +138,7 @@
                         </div>
                         <details class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2">
                             <summary class="cursor-pointer text-[11px] font-semibold text-[#14532D] dark:text-emerald-400">Edit Article</summary>
-                            <form method="POST" action="{{ route('admin.cms.posts.update', $p) }}" class="mt-2 space-y-2">
+                            <form method="POST" action="{{ route('admin.cms.posts.update', $p) }}" enctype="multipart/form-data" class="mt-2 space-y-2">
                                 @csrf
                                 <input type="text" name="title" value="{{ $p->title }}" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
                                 <div class="grid grid-cols-2 gap-2">
@@ -131,6 +154,41 @@
                                     </select>
                                 </div>
                                 <input type="text" name="excerpt" value="{{ $p->excerpt }}" placeholder="Excerpt" class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1">
+                                <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-2.5 space-y-2">
+                                    <p class="font-semibold text-[11px] text-slate-700 dark:text-slate-300">Featured Cover Image</p>
+                                    @if($p->featuredImageUrl())
+                                        <div class="flex items-center gap-3">
+                                            <img src="{{ $p->featuredImageUrl() }}" alt="{{ $p->featured_image_alt ?: $p->title }}" class="h-14 w-24 rounded object-cover border border-slate-200 dark:border-slate-700 shrink-0">
+                                            <div class="space-y-1 min-w-0">
+                                                <p class="text-[11px] text-slate-500 truncate">{{ $p->featured_image }}</p>
+                                                <label class="inline-flex items-center gap-1.5 text-[11px] text-red-600 dark:text-red-400 font-medium">
+                                                    <input type="checkbox" name="remove_featured_image" value="1">
+                                                    Remove current cover image
+                                                </label>
+                                            </div>
+                                        </div>
+                                    @endif
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <label class="block">
+                                            <span class="text-[11px] text-slate-500">Upload New Image (JPG, PNG, WebP)</span>
+                                            <input type="file" name="featured_image_file" accept=".jpg,.jpeg,.png,.webp" class="mt-0.5 block w-full text-[11px]">
+                                        </label>
+                                        <label class="block">
+                                            <span class="text-[11px] text-slate-500">Or Select from Media Library</span>
+                                            <select name="featured_media_id" class="mt-0.5 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px]">
+                                                <option value="">-- Keep current / None --</option>
+                                                @foreach($publishedMediaImages as $img)
+                                                    <option value="{{ $img->id }}" @selected($p->featuredMediaId() === $img->id)>{{ $img->title }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                    </div>
+                                    <input type="text" name="featured_image_alt" value="{{ $p->featured_image_alt }}" placeholder="Cover image alt text" class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px]">
+                                    <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                                        <input type="checkbox" name="featured_image_illustrative" value="1">
+                                        Mark newly uploaded image as illustrative graphic
+                                    </label>
+                                </div>
                                 <textarea data-rich-editor name="body" rows="3" required class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">{{ $p->body }}</textarea>
                                 <button type="submit" class="rounded bg-[#14532D] text-white px-3 py-1 font-semibold">Update Article</button>
                             </form>

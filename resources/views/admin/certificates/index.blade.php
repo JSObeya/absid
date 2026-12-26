@@ -35,26 +35,166 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Document Templates --}}
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="font-bold text-base">Document Templates &amp; Official Letterhead</h2>
                 <a href="{{ route('admin.certificates.letterhead') }}" target="_blank" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
                     Preview A4 Letterhead PDF
                 </a>
             </div>
+            <p class="text-xs text-slate-500">
+                Click <strong>Preview Sample PDF</strong> on any template to inspect its layout (with sample member details, signatories &amp; QR code) before approving. Upload custom PNG/JPG artwork for certificates or ID cards at any time.
+            </p>
+
+            @can('certificates.approve_templates')
+                <details class="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 text-xs">
+                    <summary class="cursor-pointer font-bold text-[#14532D] dark:text-emerald-400">+ Upload New Custom Certificate or ID Card Template</summary>
+                    <form method="POST" action="{{ route('admin.certificates.templates.store') }}" enctype="multipart/form-data" class="mt-3 space-y-2.5" x-data="{ tplType: 'certificate' }">
+                        @csrf
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <label class="block">
+                                <span class="text-[11px] text-slate-500">Document Type</span>
+                                <select name="type" x-model="tplType" class="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5">
+                                    <option value="certificate">Membership Certificate (A4 Landscape)</option>
+                                    <option value="id_card">Individual Member ID Card (CR80 ID-1)</option>
+                                    <option value="id_card_business">Business Entity ID Card (CR80 ID-1)</option>
+                                </select>
+                            </label>
+                            <label class="block">
+                                <span class="text-[11px] text-slate-500">Template Name</span>
+                                <input type="text" name="name" required placeholder="e.g. ABSID Custom Gold Certificate 2027" class="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5">
+                            </label>
+                        </div>
+
+                        <div x-show="tplType === 'certificate'" class="space-y-2">
+                            <label class="block">
+                                <span class="text-[11px] text-slate-500">Custom Certificate Background Artwork (PNG/JPG, A4 Landscape, max 5 MB)</span>
+                                <input type="file" name="background_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-xs">
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                <input type="checkbox" name="hide_default_frame" value="1" checked>
+                                Hide default CSS green/gold border frame (use uploaded artwork's border)
+                            </label>
+                        </div>
+
+                        <div x-show="tplType !== 'certificate'" x-cloak class="space-y-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <label class="block">
+                                    <span class="text-[11px] text-slate-500">Front Card Artwork (PNG/JPG, 85.6mm &times; 54mm, max 4 MB)</span>
+                                    <input type="file" name="front_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-xs">
+                                </label>
+                                <label class="block">
+                                    <span class="text-[11px] text-slate-500">Back Card Artwork (Optional, PNG/JPG, max 4 MB)</span>
+                                    <input type="file" name="back_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-xs">
+                                </label>
+                            </div>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                <input type="checkbox" name="hide_default_header" value="1">
+                                Hide default green/gold front header bar (use uploaded artwork's header)
+                            </label>
+                        </div>
+
+                        <button type="submit" class="rounded-lg bg-[#14532D] text-white px-4 py-1.5 font-semibold">Create Custom Draft Template</button>
+                    </form>
+                </details>
+            @endcan
+
             <div class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
                 @foreach($templates as $tpl)
-                    <div class="py-3 flex items-center justify-between gap-3">
-                        <div>
-                            <p class="font-semibold">{{ $tpl->name }}</p>
-                            <p class="text-xs text-slate-500">{{ strtoupper($tpl->type) }} v{{ $tpl->version }} &bull; {{ $tpl->is_approved ? 'Approved' : 'Draft (Pending Approval)' }}</p>
+                    @php
+                        $cfg = $tpl->config ?? [];
+                        $hasCustomArt = $tpl->type === 'certificate'
+                            ? ! empty($cfg['background_path'])
+                            : (! empty($cfg['front_background_path']) || ! empty($cfg['back_background_path']));
+                    @endphp
+                    <div class="py-3 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="font-semibold">{{ $tpl->name }}</p>
+                                <p class="text-xs text-slate-500">
+                                    {{ strtoupper(str_replace('_', ' ', $tpl->type)) }} v{{ $tpl->version }}
+                                    &bull;
+                                    <span class="font-semibold {{ $tpl->is_approved ? 'text-emerald-600' : 'text-amber-600' }}">{{ $tpl->is_approved ? 'Approved' : 'Draft (Pending Approval)' }}</span>
+                                    &bull;
+                                    <span>{{ $hasCustomArt ? 'Custom Artwork Uploaded' : 'Default ABSID Layout' }}</span>
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <a href="{{ route('admin.certificates.templates.preview', $tpl) }}" target="_blank" class="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+                                    Preview Sample PDF
+                                </a>
+                                @if(!$tpl->is_approved && auth()->user()->can('certificates.approve_templates'))
+                                    <form method="POST" action="{{ route('admin.certificates.templates.approve', $tpl) }}">
+                                        @csrf
+                                        <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1.5 text-xs font-semibold">Approve</button>
+                                    </form>
+                                @endif
+                            </div>
                         </div>
-                        @if(!$tpl->is_approved && auth()->user()->can('certificates.approve_templates'))
-                            <form method="POST" action="{{ route('admin.certificates.templates.approve', $tpl) }}">
-                                @csrf
-                                <button type="submit" class="rounded-lg bg-[#14532D] text-white px-3 py-1.5 text-xs font-semibold">Approve</button>
-                            </form>
-                        @endif
+
+                        @can('certificates.approve_templates')
+                            <details class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 text-xs">
+                                <summary class="cursor-pointer font-semibold text-[#14532D] dark:text-emerald-400">Upload / Customize Template Artwork</summary>
+                                <form method="POST" action="{{ route('admin.certificates.templates.upload', $tpl) }}" enctype="multipart/form-data" class="mt-2.5 space-y-2">
+                                    @csrf
+                                    <label class="block">
+                                        <span class="text-[11px] text-slate-500">Template Name</span>
+                                        <input type="text" name="name" value="{{ $tpl->name }}" class="mt-0.5 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1">
+                                    </label>
+
+                                    @if($tpl->type === 'certificate')
+                                        <label class="block">
+                                            <span class="text-[11px] text-slate-500">Custom Certificate Background Image (PNG/JPG, A4 Landscape, max 5 MB)</span>
+                                            <input type="file" name="background_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-[11px]">
+                                        </label>
+                                        <label class="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                            <input type="checkbox" name="hide_default_frame" value="1" @checked($cfg['hide_default_frame'] ?? !empty($cfg['background_path']))>
+                                            Hide default CSS border frame (use uploaded artwork's border)
+                                        </label>
+                                        @if(!empty($cfg['background_path']))
+                                            <label class="flex items-center gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                                                <input type="checkbox" name="remove_background" value="1">
+                                                Remove custom artwork (revert to default ABSID design)
+                                            </label>
+                                        @endif
+                                    @else
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <label class="block">
+                                                <span class="text-[11px] text-slate-500">Custom Front Artwork (PNG/JPG, CR80 ID-1)</span>
+                                                <input type="file" name="front_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-[11px]">
+                                            </label>
+                                            <label class="block">
+                                                <span class="text-[11px] text-slate-500">Custom Back Artwork (Optional, PNG/JPG)</span>
+                                                <input type="file" name="back_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-[11px]">
+                                            </label>
+                                        </div>
+                                        <label class="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                            <input type="checkbox" name="hide_default_header" value="1" @checked($cfg['hide_default_header'] ?? false)>
+                                            Hide default green/gold front header bar (use uploaded artwork's header)
+                                        </label>
+                                        <div class="flex flex-wrap gap-4">
+                                            @if(!empty($cfg['front_background_path']))
+                                                <label class="flex items-center gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                                                    <input type="checkbox" name="remove_front" value="1">
+                                                    Remove custom front artwork
+                                                </label>
+                                            @endif
+                                            @if(!empty($cfg['back_background_path']))
+                                                <label class="flex items-center gap-1.5 text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                                                    <input type="checkbox" name="remove_back" value="1">
+                                                    Remove custom back artwork
+                                                </label>
+                                            @endif
+                                        </div>
+                                    @endif
+
+                                    <p class="text-[11px] text-amber-700 dark:text-amber-400">
+                                        Saving changes increments the version and sets status to Draft so you can Preview Sample PDF before re-approving.
+                                    </p>
+                                    <button type="submit" class="rounded bg-[#14532D] text-white px-3 py-1 font-semibold">Save Custom Template</button>
+                                </form>
+                            </details>
+                        @endcan
                     </div>
                 @endforeach
             </div>

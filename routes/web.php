@@ -231,6 +231,9 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
 
         Route::get('/certificates', [MemberAndDocumentAdminController::class, 'certificatesIndex'])->name('certificates.index');
         Route::get('/certificates/letterhead/preview', [MemberAndDocumentAdminController::class, 'previewLetterhead'])->name('certificates.letterhead');
+        Route::get('/certificates/templates/{template}/preview', [MemberAndDocumentAdminController::class, 'previewTemplate'])->name('certificates.templates.preview');
+        Route::post('/certificates/templates', [MemberAndDocumentAdminController::class, 'storeTemplate'])->name('certificates.templates.store');
+        Route::post('/certificates/templates/{template}/upload', [MemberAndDocumentAdminController::class, 'uploadTemplateAssets'])->name('certificates.templates.upload');
         Route::post('/certificates/templates/{template}/approve', [MemberAndDocumentAdminController::class, 'approveTemplate'])->name('certificates.templates.approve');
         Route::post('/certificates/signatories', [MemberAndDocumentAdminController::class, 'storeSignatory'])->name('certificates.signatories.store');
         Route::post('/certificates/signatories/{signatory}/update', [MemberAndDocumentAdminController::class, 'updateSignatory'])->name('certificates.signatories.update');

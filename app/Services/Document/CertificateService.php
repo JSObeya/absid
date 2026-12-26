@@ -311,6 +311,7 @@ class CertificateService
         $certificate->loadMissing(['member.category', 'template']);
         $verifyUrl = route('verify.token', ['token' => $certificate->verification_token]);
         $qrSvgDataUri = $this->generateQrDataUri($verifyUrl);
+        $config = $certificate->template?->config ?? [];
 
         $signatories = collect($certificate->snapshot['signatories'] ?? [])->map(function ($sig) {
             $sig['signature_data_uri'] = $this->privateImageToDataUri($sig['signature_path'] ?? null);
@@ -327,6 +328,9 @@ class CertificateService
             'signatories' => $signatories,
             'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
             'logoDataUri' => $this->resolveOfficialLogoDataUri(),
+            'backgroundDataUri' => $this->privateImageToDataUri($config['background_path'] ?? null),
+            'hideDefaultFrame' => (bool) ($config['hide_default_frame'] ?? ! empty($config['background_path'])),
+            'isSamplePreview' => false,
             'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
             'contactPhone' => SystemSetting::getValue('contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959'),
             'contactEmail' => SystemSetting::getValue('contact_email', 'absedi.ng@gmail.com'),
@@ -340,6 +344,7 @@ class CertificateService
         $card->loadMissing(['member.category', 'member.application.profile', 'template']);
         $verifyUrl = route('verify.token', ['token' => $card->verification_token]);
         $qrDataUri = $this->generateQrDataUri($verifyUrl);
+        $config = $card->template?->config ?? [];
 
         // ID-1 dimensions: 85.60mm x 53.98mm -> in points (1 mm = 2.83465 pt): 242.65 x 153.01
         $pdf = Pdf::loadView('pdf.id-card', [
@@ -350,6 +355,10 @@ class CertificateService
             'photoDataUri' => $this->privateImageToDataUri($card->member->application?->profile?->photo_path),
             'signatureDataUri' => $this->privateImageToDataUri($card->snapshot['signatory_signature_path'] ?? null),
             'logoDataUri' => $this->resolveOfficialLogoDataUri(),
+            'frontBgDataUri' => $this->privateImageToDataUri($config['front_background_path'] ?? null),
+            'backBgDataUri' => $this->privateImageToDataUri($config['back_background_path'] ?? null),
+            'hideDefaultHeader' => (bool) ($config['hide_default_header'] ?? false),
+            'isSamplePreview' => false,
             'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
             'contactApproved' => (bool) SystemSetting::getValue('contact_approved', true),
             'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
@@ -358,6 +367,111 @@ class CertificateService
         ])->setPaper([0, 0, 242.65, 153.01], 'portrait');
 
         return $pdf;
+    }
+
+    /**
+     * Generate a watermarked SAMPLE PREVIEW PDF for any DocumentTemplate before or after approval.
+     */
+    public function generateTemplateSamplePdf(DocumentTemplate $template)
+    {
+        $config = $template->config ?? [];
+        $verifyUrl = route('verify.index');
+        $qrDataUri = $this->generateQrDataUri($verifyUrl);
+
+        // Use active signatories (approved first, or active drafts for pre-approval review), else clear neutral placeholders
+        $signatoryModels = AuthorizedSignatory::where('is_active', true)
+            ->orderByDesc('is_approved')
+            ->orderBy('sort_order')
+            ->limit(2)
+            ->get();
+
+        if ($template->type === 'certificate') {
+            $signatories = $signatoryModels->isNotEmpty()
+                ? $signatoryModels->map(fn (AuthorizedSignatory $sig) => [
+                    'name' => $sig->name,
+                    'title' => $sig->title,
+                    'signature_data_uri' => $this->privateImageToDataUri($sig->signature_path),
+                    'seal_data_uri' => $this->privateImageToDataUri($sig->seal_path),
+                ])->all()
+                : [
+                    ['name' => '[Authorized Signatory 1]', 'title' => 'Pending Configuration', 'signature_data_uri' => null, 'seal_data_uri' => null],
+                    ['name' => '[Authorized Signatory 2]', 'title' => 'Pending Configuration', 'signature_data_uri' => null, 'seal_data_uri' => null],
+                ];
+
+            $sampleCertificate = (object) [
+                'certificate_number' => 'SAMPLE-CERT-PREVIEW',
+                'issued_at' => now(),
+                'snapshot' => [
+                    'display_name' => 'SAMPLE MEMBER NAME',
+                    'category_name' => 'Professional Member',
+                    'registration_number' => 'ABSID-PRO-'.now()->format('Y').'-0000',
+                ],
+            ];
+
+            $sampleMember = (object) [
+                'display_name' => 'SAMPLE MEMBER NAME',
+                'registration_number' => 'ABSID-PRO-'.now()->format('Y').'-0000',
+                'category' => (object) ['name' => 'Professional Member'],
+            ];
+
+            return Pdf::loadView('pdf.certificate', [
+                'certificate' => $sampleCertificate,
+                'member' => $sampleMember,
+                'qrDataUri' => $qrDataUri,
+                'verifyUrl' => $verifyUrl,
+                'signatories' => $signatories,
+                'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+                'logoDataUri' => $this->resolveOfficialLogoDataUri(),
+                'backgroundDataUri' => $this->privateImageToDataUri($config['background_path'] ?? null),
+                'hideDefaultFrame' => (bool) ($config['hide_default_frame'] ?? ! empty($config['background_path'])),
+                'isSamplePreview' => true,
+                'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
+                'contactPhone' => SystemSetting::getValue('contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959'),
+                'contactEmail' => SystemSetting::getValue('contact_email', 'absedi.ng@gmail.com'),
+            ])->setPaper('a4', 'landscape');
+        }
+
+        $isBusiness = $template->type === 'id_card_business';
+        $primarySig = $signatoryModels->first();
+
+        $sampleCard = (object) [
+            'card_number' => $isBusiness ? 'SAMPLE-BIZ-ID-PREVIEW' : 'SAMPLE-ID-PREVIEW',
+            'issued_at' => now(),
+            'snapshot' => [
+                'display_name' => $isBusiness ? 'SAMPLE SOLAR ENTERPRISES LTD' : 'SAMPLE INDIVIDUAL MEMBER',
+                'applicant_type' => $isBusiness ? 'business' : 'individual',
+                'category_name' => 'Professional Member',
+                'registration_number' => 'ABSID-PRO-'.now()->format('Y').'-0000',
+                'specialization' => $isBusiness ? 'Solar EPC, Sales & Technical Support' : 'Solar PV Installation & Energy Storage',
+                'signatory_name' => $primarySig?->name ?? '[Authorized Signatory]',
+                'signatory_title' => $primarySig?->title ?? 'Pending Configuration',
+            ],
+        ];
+
+        $sampleMember = (object) [
+            'display_name' => $sampleCard->snapshot['display_name'],
+            'registration_number' => $sampleCard->snapshot['registration_number'],
+            'category' => (object) ['name' => 'Professional Member'],
+        ];
+
+        return Pdf::loadView('pdf.id-card', [
+            'card' => $sampleCard,
+            'member' => $sampleMember,
+            'qrDataUri' => $qrDataUri,
+            'verifyUrl' => $verifyUrl,
+            'photoDataUri' => null,
+            'signatureDataUri' => $this->privateImageToDataUri($primarySig?->signature_path),
+            'logoDataUri' => $this->resolveOfficialLogoDataUri(),
+            'frontBgDataUri' => $this->privateImageToDataUri($config['front_background_path'] ?? null),
+            'backBgDataUri' => $this->privateImageToDataUri($config['back_background_path'] ?? null),
+            'hideDefaultHeader' => (bool) ($config['hide_default_header'] ?? false),
+            'isSamplePreview' => true,
+            'orgName' => SystemSetting::getValue('org_full_name', 'Association of Benue Solar Installers and Dealers (ABSID)'),
+            'contactApproved' => (bool) SystemSetting::getValue('contact_approved', true),
+            'contactAddress' => SystemSetting::getValue('contact_address', '#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State'),
+            'contactEmail' => SystemSetting::getValue('contact_email', 'absedi.ng@gmail.com'),
+            'contactPhone' => SystemSetting::getValue('contact_phone', '+234(0) 803 636 1418 | +234(0) 813 450 6959'),
+        ])->setPaper([0, 0, 242.65, 153.01], 'portrait');
     }
 
     public function generateIdCardSvg(MembershipIdCard $card): string
