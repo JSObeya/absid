@@ -22,6 +22,7 @@ class ReferenceDataSeeder extends Seeder
         $this->seedSystemPages();
         $this->seedFaqs();
         \App\Support\StarterNewsPosts::seedAll();
+        \App\Support\StarterTrainingAndGallery::seedAll();
     }
 
     private function seedSettings(): void

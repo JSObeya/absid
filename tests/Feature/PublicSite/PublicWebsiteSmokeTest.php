@@ -70,6 +70,28 @@ class PublicWebsiteSmokeTest extends TestCase
             ->assertSee('images/news/solar-portal-verification.jpg')
             ->assertSee('Illustrative renewable-energy graphic');
 
+        // Q1 2027 training, refresher courses, workshops, safety & mentorship programmes
+        $this->get('/training')->assertOk()
+            ->assertSee('Q1 2027 Routine Solar PV Installer Training')
+            ->assertSee('Safety Awareness Session')
+            ->assertSee('Installer Refresher Course')
+            ->assertSee('Q1 2027 Mentorship Programme')
+            ->assertDontSee('No training programmes or events have been published yet.');
+
+        $this->get('/training/q1-2027-routine-solar-pv-installer-training-makurdi')->assertOk()
+            ->assertSee('Q1 2027 Routine Solar PV Installer Training');
+
+        // Interim Media Gallery albums & illustrative photos load via /media/files/{media}
+        $this->get('/gallery')->assertOk()
+            ->assertSee('Solar PV Installations')
+            ->assertSee('Technical Workshops &amp; Safety', false)
+            ->assertSee('Commercial Rooftop Solar PV Array (Illustrative)')
+            ->assertSee('Illustrative Image')
+            ->assertDontSee('Association photographs will appear here once uploaded');
+
+        $galleryItem = \App\Models\MediaItem::where('file_path', 'gallery/gallery_rooftop_pv_array.jpg')->firstOrFail();
+        $this->get(route('media.file', $galleryItem))->assertOk();
+
         $this->get('/contact')->assertOk()
             ->assertSee('#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State')
             ->assertSee('+234(0) 803 636 1418')

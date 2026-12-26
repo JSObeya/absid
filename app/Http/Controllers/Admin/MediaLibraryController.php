@@ -58,12 +58,15 @@ class MediaLibraryController extends Controller
         if (! $disk->exists($path) && ! $media->mime) {
             $disk = Storage::disk('public');
         }
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
+        if (! $disk->exists($path) && str_starts_with($path, 'gallery/') && is_file(public_path('images/'.$path))) {
+            return response()->file(public_path('images/'.$path), $headers);
+        }
         abort_unless($disk->exists($path), 404);
         if (in_array($request->query('width'),['360','1080'],true) && str_starts_with($media->mime??'','image/')) {
             $variant=$path.'.'.$request->query('width').'.webp';
             if ($disk->exists($variant)) $path=$variant;
         }
-        $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
 
         return $media->mime === 'application/pdf'
             ? $disk->download($path, 'document-'.$media->id.'.pdf', $headers)
