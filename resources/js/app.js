@@ -212,29 +212,224 @@ function enhanceFileInputs() {
             }
         });
     }
-
-    // Add clear "Uploading & saving..." feedback when submitting forms with selected files
-    for (const form of document.querySelectorAll('form[enctype="multipart/form-data"]')) {
-        if (form.dataset.absidUploadWired) continue;
-        form.dataset.absidUploadWired = 'true';
-
-        form.addEventListener('submit', () => {
-            const hasFiles = Array.from(form.querySelectorAll('input[type="file"]'))
-                .some((el) => el.files && el.files.length > 0);
-            if (!hasFiles) return;
-
-            const submitBtn = form.querySelector('button[type="submit"]:not([disabled]), button:not([type]):not([disabled])');
-            if (!submitBtn) return;
-
-            submitBtn.disabled = true;
-            submitBtn.classList.add('opacity-75', 'cursor-wait');
-            submitBtn.innerHTML = '<span class="absid-spinner" aria-hidden="true"></span> Uploading &amp; saving…';
-        });
-    }
 }
 
-document.addEventListener('DOMContentLoaded', enhanceFileInputs);
-document.addEventListener('livewire:navigated', enhanceFileInputs);
+function initAbsidActivityIndicators() {
+    if (window.__absidActivityInitialized) return;
+    window.__absidActivityInitialized = true;
+
+    let activeCount = 0;
+    let barTimer = null;
+    let pillTimer = null;
+    let safetyTimer = null;
+    let currentWidth = 0;
+
+    const getElements = () => ({
+        bar: document.getElementById('absid-progress-bar'),
+        pill: document.getElementById('absid-activity-pill'),
+        label: document.getElementById('absid-activity-label'),
+    });
+
+    const resetDisabledButtons = () => {
+        for (const btn of document.querySelectorAll('button[data-absid-original-html]')) {
+            btn.innerHTML = btn.dataset.absidOriginalHtml;
+            delete btn.dataset.absidOriginalHtml;
+            btn.disabled = false;
+            btn.classList.remove('opacity-75', 'cursor-wait');
+        }
+        for (const form of document.querySelectorAll('form[data-absid-submitting="true"]')) {
+            delete form.dataset.absidSubmitting;
+        }
+    };
+
+    const start = (message = 'Loading…', { immediatePill = false } = {}) => {
+        activeCount += 1;
+        const { bar, pill, label } = getElements();
+
+        if (label && message) {
+            label.textContent = message;
+        }
+
+        if (bar) {
+            clearInterval(barTimer);
+            currentWidth = Math.max(currentWidth, 22);
+            bar.classList.add('is-active');
+            bar.style.width = `${currentWidth}%`;
+            barTimer = setInterval(() => {
+                currentWidth = Math.min(88, currentWidth + (90 - currentWidth) * 0.14);
+                bar.style.width = `${currentWidth}%`;
+            }, 220);
+        }
+
+        if (pill) {
+            clearTimeout(pillTimer);
+            if (immediatePill) {
+                pill.classList.add('is-visible');
+            } else {
+                pillTimer = setTimeout(() => {
+                    if (activeCount > 0) {
+                        pill.classList.add('is-visible');
+                    }
+                }, 140);
+            }
+        }
+
+        clearTimeout(safetyTimer);
+        safetyTimer = setTimeout(() => {
+            done(true);
+        }, 18000);
+    };
+
+    const done = (force = false) => {
+        activeCount = force ? 0 : Math.max(0, activeCount - 1);
+        if (activeCount > 0) return;
+
+        clearInterval(barTimer);
+        clearTimeout(pillTimer);
+        clearTimeout(safetyTimer);
+
+        const { bar, pill } = getElements();
+        if (bar && bar.classList.contains('is-active')) {
+            bar.style.width = '100%';
+            setTimeout(() => {
+                bar.classList.remove('is-active');
+                setTimeout(() => {
+                    if (activeCount === 0) {
+                        currentWidth = 0;
+                        bar.style.width = '0%';
+                    }
+                }, 200);
+            }, 140);
+        } else {
+            currentWidth = 0;
+        }
+
+        if (pill) {
+            pill.classList.remove('is-visible');
+        }
+
+        if (force) {
+            resetDisabledButtons();
+        }
+    };
+
+    window.AbsidActivity = { start, done };
+
+    const isDownloadOrExternalLink = (anchor) => {
+        if (!anchor || anchor.hasAttribute('download') || anchor.hasAttribute('data-no-spinner')) return true;
+        const target = (anchor.getAttribute('target') || '').toLowerCase();
+        if (target && target !== '_self') return true;
+
+        const rawHref = (anchor.getAttribute('href') || '').trim();
+        if (!rawHref || rawHref.startsWith('#') || /^(mailto:|tel:|javascript:)/i.test(rawHref)) return true;
+
+        try {
+            const url = new URL(anchor.href, window.location.origin);
+            if (url.origin !== window.location.origin) return true;
+            if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return true;
+            if (/\.(pdf|csv|svg|zip|docx|xlsx)$/i.test(url.pathname)) return true;
+            if (/\/(download|export|preview)(\/|$)/i.test(url.pathname)) return true;
+            return false;
+        } catch {
+            return true;
+        }
+    };
+
+    // 1. Page navigation clicks on internal links
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        const anchor = event.target?.closest?.('a[href]');
+        if (!anchor || isDownloadOrExternalLink(anchor)) return;
+
+        start('Loading page…', { immediatePill: false });
+    });
+
+    // 2. All form submissions (GET filters, POST actions, and file uploads)
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+        if (form.hasAttribute('data-no-spinner')) return;
+
+        const target = (form.getAttribute('target') || '').toLowerCase();
+        if (target && target !== '_self') return;
+
+        const actionUrl = (form.getAttribute('action') || '').trim();
+        if (/\.(pdf|csv|svg|zip|docx|xlsx)(\?|$)/i.test(actionUrl)) return;
+
+        if (form.dataset.absidSubmitting === 'true') {
+            event.preventDefault();
+            return;
+        }
+        form.dataset.absidSubmitting = 'true';
+
+        const method = (form.getAttribute('method') || 'GET').toUpperCase();
+        const hasFiles = Array.from(form.querySelectorAll('input[type="file"]'))
+            .some((el) => el.files && el.files.length > 0);
+
+        const activityLabel = hasFiles
+            ? 'Uploading & saving…'
+            : (method === 'GET' ? 'Loading results…' : 'Processing request…');
+
+        const submitBtn = (event.submitter instanceof HTMLButtonElement)
+            ? event.submitter
+            : form.querySelector('button[type="submit"]:not([disabled]), button:not([type]):not([disabled])');
+
+        if (submitBtn && !submitBtn.dataset.absidOriginalHtml) {
+            const btnLabel = submitBtn.dataset.loadingText || (hasFiles
+                ? 'Uploading & saving…'
+                : (method === 'GET' ? 'Loading…' : 'Processing…'));
+
+            submitBtn.dataset.absidOriginalHtml = submitBtn.innerHTML;
+            submitBtn.classList.add('opacity-75', 'cursor-wait');
+            submitBtn.textContent = '';
+            const spinEl = document.createElement('span');
+            spinEl.className = 'absid-spinner';
+            spinEl.setAttribute('aria-hidden', 'true');
+            const txtEl = document.createElement('span');
+            txtEl.textContent = ` ${btnLabel}`;
+            submitBtn.append(spinEl, txtEl);
+
+            // Defer disabling by 1 tick so the browser still submits button[name][value] pairs
+            setTimeout(() => {
+                submitBtn.disabled = true;
+            }, 0);
+        }
+
+        start(activityLabel, { immediatePill: method !== 'GET' || hasFiles });
+    });
+
+    // 3. Reset cleanly on browser Back/Forward cache restores & Livewire transitions
+    window.addEventListener('pageshow', () => {
+        done(true);
+        resetDisabledButtons();
+    });
+
+    document.addEventListener('livewire:navigate', () => start('Loading page…'));
+    document.addEventListener('livewire:navigated', () => {
+        done(true);
+        resetDisabledButtons();
+    });
+
+    document.addEventListener('livewire:init', () => {
+        if (window.Livewire && typeof window.Livewire.hook === 'function') {
+            window.Livewire.hook('commit', ({ respond }) => {
+                start('Updating…', { immediatePill: false });
+                respond(() => done());
+            });
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    enhanceFileInputs();
+    initAbsidActivityIndicators();
+});
+document.addEventListener('livewire:navigated', () => {
+    enhanceFileInputs();
+    initAbsidActivityIndicators();
+});
 
 window.absidApplicationWizard = (config) => ({
     step: Number(config.initialStep || 1),

@@ -22,6 +22,7 @@
     @stack('head')
 </head>
 <body class="h-full bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100 antialiased" x-data="{ sidebarOpen: false }">
+    @include('partials.activity-indicator')
     <a href="#dashboard-main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#14532D] focus:px-4 focus:py-2 focus:text-white">
         Skip to dashboard content
     </a>

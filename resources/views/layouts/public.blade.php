@@ -47,6 +47,7 @@
     @stack('head')
 </head>
 <body class="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A] antialiased">
+    @include('partials.activity-indicator')
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#14532D] focus:px-4 focus:py-2 focus:text-white focus:shadow-lg">
         Skip to main content
     </a>

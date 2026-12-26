@@ -158,4 +158,61 @@
     border-radius: 9999px;
     animation: absid-spin 0.65s linear infinite;
     vertical-align: middle;
+    flex-shrink: 0;
+}
+
+/* Global Page Progress Bar & Floating Activity Pill */
+#absid-progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(90deg, #16A34A 0%, #FACC15 65%, #16A34A 100%);
+    box-shadow: 0 0 8px rgba(22, 163, 74, 0.55);
+    transition: width 0.28s ease-out, opacity 0.2s ease;
+}
+#absid-progress-bar.is-active {
+    opacity: 1;
+}
+
+#absid-activity-pill {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 9998;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.95rem;
+    border-radius: 9999px;
+    background-color: #0F172A;
+    color: #F8FAFC;
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.45);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(8px);
+    visibility: hidden;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+}
+#absid-activity-pill .absid-spinner {
+    width: 0.9rem;
+    height: 0.9rem;
+    color: #FACC15;
+}
+#absid-activity-pill.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+    visibility: visible;
+}
+.dark #absid-activity-pill {
+    background-color: #14532D;
+    border-color: rgba(250, 204, 21, 0.55);
 }
