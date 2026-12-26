@@ -31,7 +31,7 @@
             <input type="url" name="external_url" placeholder="External URL (optional)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
             <textarea name="summary" rows="2" placeholder="Summary" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"></textarea>
             <textarea name="body" rows="4" placeholder="Content (sanitized HTML allowed)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"></textarea>
-            <input type="file" name="resource_file" accept=".pdf" class="w-full text-xs">
+            <input type="file" name="resource_file" accept="application/pdf" class="w-full text-xs">
             <label>Tags, comma separated <input class="w-full text-slate-900" name="tags" maxlength="500"></label>
             <label class="flex items-center gap-2"><input type="checkbox" name="is_safety_critical" value="1"> Safety-critical guidance (requires technical review)</label>
             <label><input type="checkbox" name="draft" value="1" checked> Save as draft</label>

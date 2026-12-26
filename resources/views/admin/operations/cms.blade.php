@@ -72,7 +72,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <label class="block">
                                 <span class="text-[11px] text-slate-600 dark:text-slate-400">Upload Image (JPG, PNG, WebP, max 4 MB)</span>
-                                <input type="file" name="featured_image_file" accept=".jpg,.jpeg,.png,.webp" class="mt-1 block w-full text-xs">
+                                <input type="file" name="featured_image_file" accept="image/*" class="mt-1 block w-full text-xs">
                             </label>
                             <label class="block">
                                 <span class="text-[11px] text-slate-600 dark:text-slate-400">Or Select from Media Library</span>
@@ -171,7 +171,7 @@
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                         <label class="block">
                                             <span class="text-[11px] text-slate-500">Upload New Image (JPG, PNG, WebP)</span>
-                                            <input type="file" name="featured_image_file" accept=".jpg,.jpeg,.png,.webp" class="mt-0.5 block w-full text-[11px]">
+                                            <input type="file" name="featured_image_file" accept="image/*" class="mt-0.5 block w-full text-[11px]">
                                         </label>
                                         <label class="block">
                                             <span class="text-[11px] text-slate-500">Or Select from Media Library</span>
@@ -368,7 +368,7 @@
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
                 <h2 class="font-bold text-base mb-4">Post Member Dashboard Announcement</h2>
                 <form method="POST" action="{{ route('admin.cms.announcements.store') }}" enctype="multipart/form-data" class="space-y-3 text-sm">
-                    <label>Notice PDF <input type="file" name="attachment" accept=".pdf"></label>
+                    <label>Notice PDF <input type="file" name="attachment" accept="application/pdf"></label>
                     <label><input type="checkbox" name="hidden" value="1"> Save without publishing</label>
                     @csrf
                     <label>Audience

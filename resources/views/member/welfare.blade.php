@@ -36,7 +36,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1">Supporting Document (Optional, PDF/JPG/PNG)</label>
-                    <input type="file" name="supporting_document" accept=".pdf,.jpg,.jpeg,.png" class="text-sm">
+                    <input type="file" name="supporting_document" accept="image/*,application/pdf" class="text-sm">
                 </div>
                 <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold px-5 py-2.5 text-sm">
                     Submit Confidential Request

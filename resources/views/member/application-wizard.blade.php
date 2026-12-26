@@ -140,7 +140,7 @@
 
                 <div>
                     <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Passport Photograph (JPG/PNG, max 2MB)</label>
-                    <input type="file" name="photo" @disabled(!$canEdit) accept=".jpg,.jpeg,.png" class="w-full text-xs">
+                    <input type="file" name="photo" @disabled(!$canEdit) accept="image/*" class="w-full text-xs">
                     @if($profile?->photo_path)
                         <p class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">Passport photograph uploaded securely.</p>
                     @endif
@@ -394,7 +394,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold mb-1">Select File (PDF, JPG, PNG)</label>
-                    <input type="file" name="document" required accept=".pdf,.jpg,.jpeg,.png" class="w-full text-sm">
+                    <input type="file" name="document" required accept="image/*,application/pdf" class="w-full text-sm">
                 </div>
                 <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold px-4 py-2 text-sm">
                     Upload Securely

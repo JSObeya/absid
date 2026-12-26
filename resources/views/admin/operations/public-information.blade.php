@@ -36,7 +36,7 @@
             @foreach(['published_at','expires_at'] as $field)
             <label>{{ ucfirst(str_replace('_',' ',$field)) }} WAT <input type="datetime-local" name="{{ $field }}" class="text-slate-900" value="{{ $notice->$field?->timezone('Africa/Lagos')->format('Y-m-d\TH:i') }}"></label>
             @endforeach
-            <label>Replace PDF <input type="file" name="attachment" accept=".pdf"></label>
+            <label>Replace PDF <input type="file" name="attachment" accept="application/pdf"></label>
             <label><input type="checkbox" name="remove_file" value="1"> Remove attachment</label>
             <label><input type="checkbox" name="hidden" value="1" @checked(!$notice->is_published)> Withdraw from display</label>
             <button class="underline">Save announcement</button>

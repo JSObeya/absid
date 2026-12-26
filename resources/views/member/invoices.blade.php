@@ -120,7 +120,7 @@
                             @csrf
                             <div>
                                 <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Upload Transfer Receipt / Proof (PDF, JPG, PNG)</label>
-                                <input type="file" name="evidence" required accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs">
+                                <input type="file" name="evidence" required accept="image/*,application/pdf" class="w-full text-xs">
                             </div>
                             <input type="text" name="evidence_notes" placeholder="Transfer reference / sender name / bank used" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs">
                             <button type="submit" class="rounded-lg border border-[#14532D] text-[#14532D] dark:text-emerald-400 font-semibold px-3.5 py-1.5 text-xs hover:bg-emerald-50 dark:hover:bg-emerald-950/50">

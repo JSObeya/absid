@@ -7,8 +7,8 @@
                     <label>Album <select class="text-slate-900" name="gallery_album_id"><option value="">None</option>
                     @foreach(\Illuminate\Support\Facades\DB::table('gallery_albums')->get() as $album)<option value="{{ $album->id }}">{{ $album->name }}</option>@endforeach
                     </select></label>
-                    <label>Additional photos (up to seven, saved privately for individual descriptions)<input type="file" multiple name="additional[]" accept=".jpg,.jpeg,.png,.webp"></label>
-                    <input type="file" name="image" required accept=".jpg,.jpeg,.png,.webp,.pdf" class="w-full text-xs">
+                    <label>Additional photos (up to seven, saved privately for individual descriptions)<input type="file" multiple name="additional[]" accept="image/*"></label>
+                    <input type="file" name="image" required accept="image/*,application/pdf" class="w-full text-xs">
                     <div class="flex gap-4">
                         <label class="flex items-center gap-1.5"><input type="checkbox" name="is_illustrative" value="1"> Illustrative image</label>
                         <label class="flex items-center gap-1.5"><input type="checkbox" name="is_published" value="1"> Publish immediately</label>

@@ -69,7 +69,7 @@
                         <div x-show="tplType === 'certificate'" class="space-y-2">
                             <label class="block">
                                 <span class="text-[11px] text-slate-500">Custom Certificate Background Artwork (PNG/JPG, A4 Landscape, max 5 MB)</span>
-                                <input type="file" name="background_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-xs">
+                                <input type="file" name="background_image" accept="image/*" class="mt-0.5 block w-full text-xs">
                             </label>
                             <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
                                 <input type="checkbox" name="hide_default_frame" value="1" checked>
@@ -81,11 +81,11 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <label class="block">
                                     <span class="text-[11px] text-slate-500">Front Card Artwork (PNG/JPG, 85.6mm &times; 54mm, max 4 MB)</span>
-                                    <input type="file" name="front_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-xs">
+                                    <input type="file" name="front_image" accept="image/*" class="mt-0.5 block w-full text-xs">
                                 </label>
                                 <label class="block">
                                     <span class="text-[11px] text-slate-500">Back Card Artwork (Optional, PNG/JPG, max 4 MB)</span>
-                                    <input type="file" name="back_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-xs">
+                                    <input type="file" name="back_image" accept="image/*" class="mt-0.5 block w-full text-xs">
                                 </label>
                             </div>
                             <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
@@ -145,7 +145,7 @@
                                     @if($tpl->type === 'certificate')
                                         <label class="block">
                                             <span class="text-[11px] text-slate-500">Custom Certificate Background Image (PNG/JPG, A4 Landscape, max 5 MB)</span>
-                                            <input type="file" name="background_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-[11px]">
+                                            <input type="file" name="background_image" accept="image/*" class="mt-0.5 block w-full text-[11px]">
                                         </label>
                                         <label class="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
                                             <input type="checkbox" name="hide_default_frame" value="1" @checked($cfg['hide_default_frame'] ?? !empty($cfg['background_path']))>
@@ -161,11 +161,11 @@
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             <label class="block">
                                                 <span class="text-[11px] text-slate-500">Custom Front Artwork (PNG/JPG, CR80 ID-1)</span>
-                                                <input type="file" name="front_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-[11px]">
+                                                <input type="file" name="front_image" accept="image/*" class="mt-0.5 block w-full text-[11px]">
                                             </label>
                                             <label class="block">
                                                 <span class="text-[11px] text-slate-500">Custom Back Artwork (Optional, PNG/JPG)</span>
-                                                <input type="file" name="back_image" accept=".png,.jpg,.jpeg" class="mt-0.5 block w-full text-[11px]">
+                                                <input type="file" name="back_image" accept="image/*" class="mt-0.5 block w-full text-[11px]">
                                             </label>
                                         </div>
                                         <label class="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
@@ -211,8 +211,8 @@
                         <input type="text" name="title" required placeholder="Official Title" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <label class="block"><span class="text-[11px] text-slate-500">Signature (PNG/JPG)</span><input type="file" name="signature" accept=".png,.jpg,.jpeg" class="w-full text-xs mt-0.5"></label>
-                        <label class="block"><span class="text-[11px] text-slate-500">Official Seal (Optional)</span><input type="file" name="seal" accept=".png,.jpg,.jpeg" class="w-full text-xs mt-0.5"></label>
+                        <label class="block"><span class="text-[11px] text-slate-500">Signature (PNG/JPG)</span><input type="file" name="signature" accept="image/*" class="w-full text-xs mt-0.5"></label>
+                        <label class="block"><span class="text-[11px] text-slate-500">Official Seal (Optional)</span><input type="file" name="seal" accept="image/*" class="w-full text-xs mt-0.5"></label>
                     </div>
                     <label class="flex items-center gap-2"><input type="checkbox" name="is_approved" value="1"> Mark signatory as officially approved</label>
                     <button type="submit" class="rounded-lg bg-[#14532D] text-white px-4 py-1.5 font-semibold">Add Signatory</button>
@@ -262,8 +262,8 @@
                                         <input type="text" name="title" value="{{ $s->title }}" required class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">
                                     </div>
                                     <div class="grid grid-cols-2 gap-2">
-                                        <input type="file" name="signature" accept=".png,.jpg,.jpeg" class="text-[11px]">
-                                        <input type="file" name="seal" accept=".png,.jpg,.jpeg" class="text-[11px]">
+                                        <input type="file" name="signature" accept="image/*" class="text-[11px]">
+                                        <input type="file" name="seal" accept="image/*" class="text-[11px]">
                                     </div>
                                     <label class="flex items-center gap-1.5 text-[11px]"><input type="checkbox" name="reapprove" value="1" @checked($s->is_approved)> Confirm approval for updated signatory</label>
                                     <button type="submit" class="rounded bg-[#14532D] text-white px-3 py-1 text-[11px] font-semibold">Save Changes</button>

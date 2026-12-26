@@ -47,6 +47,195 @@ function attachContentEditors() {
 document.addEventListener('DOMContentLoaded', attachContentEditors);
 document.addEventListener('livewire:navigated', attachContentEditors);
 
+function formatFileSize(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function enhanceFileInputs() {
+    for (const input of document.querySelectorAll('input[type="file"]')) {
+        if (input.dataset.absidFileEnhanced || input.disabled) continue;
+        input.dataset.absidFileEnhanced = 'true';
+
+        const wrap = document.createElement('div');
+        wrap.className = 'absid-file-wrap';
+
+        const dropzone = document.createElement('div');
+        dropzone.className = 'absid-file-dropzone';
+        dropzone.setAttribute('role', 'button');
+        dropzone.setAttribute('tabindex', '0');
+        dropzone.setAttribute('aria-label', 'Choose file or drag and drop');
+
+        const btn = document.createElement('span');
+        btn.className = 'absid-file-btn';
+        btn.textContent = input.multiple ? 'Choose Files' : 'Choose File';
+
+        const thumb = document.createElement('img');
+        thumb.className = 'absid-file-thumb hidden';
+        thumb.alt = 'Selected file preview';
+
+        const status = document.createElement('span');
+        status.className = 'absid-file-status';
+        const idleText = input.multiple ? 'or drag & drop files here' : 'or drag & drop file here';
+        status.textContent = idleText;
+
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'absid-file-clear hidden';
+        clearBtn.textContent = 'Clear';
+
+        dropzone.append(btn, thumb, status, clearBtn);
+        input.parentNode.insertBefore(wrap, input);
+        wrap.append(input, dropzone);
+        input.classList.add('sr-only');
+
+        let objectUrl = null;
+        let openingTimer = null;
+
+        const resetOpeningState = () => {
+            clearTimeout(openingTimer);
+            btn.textContent = input.multiple ? 'Choose Files' : 'Choose File';
+            if (!input.files || input.files.length === 0) {
+                status.textContent = idleText;
+                status.classList.remove('has-file');
+            }
+        };
+
+        const renderSelection = () => {
+            clearTimeout(openingTimer);
+            btn.textContent = input.multiple ? 'Change Files' : 'Change File';
+
+            if (objectUrl) {
+                URL.revokeObjectURL(objectUrl);
+                objectUrl = null;
+            }
+
+            const files = input.files;
+            if (!files || files.length === 0) {
+                btn.textContent = input.multiple ? 'Choose Files' : 'Choose File';
+                status.textContent = idleText;
+                status.classList.remove('has-file');
+                thumb.classList.add('hidden');
+                clearBtn.classList.add('hidden');
+                return;
+            }
+
+            if (files.length === 1) {
+                const f = files[0];
+                status.textContent = `${f.name} (${formatFileSize(f.size)})`;
+                if (f.type && f.type.startsWith('image/')) {
+                    objectUrl = URL.createObjectURL(f);
+                    thumb.src = objectUrl;
+                    thumb.classList.remove('hidden');
+                } else {
+                    thumb.classList.add('hidden');
+                }
+            } else {
+                const totalBytes = Array.from(files).reduce((sum, f) => sum + (f.size || 0), 0);
+                status.textContent = `${files.length} files selected (${formatFileSize(totalBytes)})`;
+                thumb.classList.add('hidden');
+            }
+
+            status.classList.add('has-file');
+            clearBtn.classList.remove('hidden');
+        };
+
+        const openPicker = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            btn.innerHTML = '<span class="absid-spinner" aria-hidden="true"></span> Opening…';
+            if (!input.files || input.files.length === 0) {
+                status.textContent = 'Opening file explorer…';
+            }
+
+            const onWindowFocus = () => {
+                window.removeEventListener('focus', onWindowFocus);
+                openingTimer = setTimeout(() => {
+                    if (!input.files || input.files.length === 0) {
+                        resetOpeningState();
+                    } else {
+                        renderSelection();
+                    }
+                }, 350);
+            };
+            window.addEventListener('focus', onWindowFocus, { once: true });
+
+            requestAnimationFrame(() => input.click());
+        };
+
+        dropzone.addEventListener('click', (event) => {
+            if (event.target === clearBtn) return;
+            openPicker(event);
+        });
+
+        dropzone.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                openPicker(event);
+            }
+        });
+
+        clearBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            input.value = '';
+            renderSelection();
+        });
+
+        input.addEventListener('change', renderSelection);
+        input.addEventListener('cancel', resetOpeningState);
+
+        dropzone.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            dropzone.classList.add('is-dragover');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('is-dragover');
+        });
+        dropzone.addEventListener('drop', (event) => {
+            event.preventDefault();
+            dropzone.classList.remove('is-dragover');
+            const dropped = event.dataTransfer?.files;
+            if (!dropped || dropped.length === 0) return;
+
+            try {
+                const dt = new DataTransfer();
+                const limit = input.multiple ? dropped.length : 1;
+                for (let i = 0; i < limit; i++) {
+                    dt.items.add(dropped[i]);
+                }
+                input.files = dt.files;
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            } catch {
+                // Fallback if browser blocks programmatic DataTransfer assignment
+            }
+        });
+    }
+
+    // Add clear "Uploading & saving..." feedback when submitting forms with selected files
+    for (const form of document.querySelectorAll('form[enctype="multipart/form-data"]')) {
+        if (form.dataset.absidUploadWired) continue;
+        form.dataset.absidUploadWired = 'true';
+
+        form.addEventListener('submit', () => {
+            const hasFiles = Array.from(form.querySelectorAll('input[type="file"]'))
+                .some((el) => el.files && el.files.length > 0);
+            if (!hasFiles) return;
+
+            const submitBtn = form.querySelector('button[type="submit"]:not([disabled]), button:not([type]):not([disabled])');
+            if (!submitBtn) return;
+
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-75', 'cursor-wait');
+            submitBtn.innerHTML = '<span class="absid-spinner" aria-hidden="true"></span> Uploading &amp; saving…';
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', enhanceFileInputs);
+document.addEventListener('livewire:navigated', enhanceFileInputs);
+
 window.absidApplicationWizard = (config) => ({
     step: Number(config.initialStep || 1),
     lastFocusedField: config.lastFocusedField || '',

@@ -14,7 +14,7 @@
             </div>
             <div class="sm:col-span-2">
                 <label class="block text-xs font-medium mb-1">Official Association Logo (PNG/JPG/WEBP, max 2MB)</label>
-                <input type="file" name="brand_logo" accept=".png,.jpg,.jpeg,.webp" class="w-full text-xs">
+                <input type="file" name="brand_logo" accept="image/*" class="w-full text-xs">
             </div>
             <div>
                 <label class="block text-xs font-medium mb-1">Primary Color (Forest Green)</label>

@@ -29,9 +29,9 @@
                         @foreach($options as $value)<option @selected($value===$item->$key)>{{ $value }}</option>@endforeach
                     </select>
                 @endforeach
-                <label>Replace supporting PDFs (up to five) <input type="file" multiple accept=".pdf" name="documents[]"></label>
+                <label>Replace supporting PDFs (up to five) <input type="file" multiple accept="application/pdf" name="documents[]"></label>
                 <label><input type="checkbox" name="clear_documents" value="1"> Clear previous supporting documents</label>
-                <label>Replace PDF <input type="file" accept=".pdf" name="resource_file"></label>
+                <label>Replace PDF <input type="file" accept="application/pdf" name="resource_file"></label>
                 <label><input type="checkbox" name="is_safety_critical" value="1" @checked($item->is_safety_critical) @disabled($item->is_safety_critical)> Safety-critical</label>
                 <button class="rounded bg-[#14532D] p-3 text-white">Save revision</button>
             </form>

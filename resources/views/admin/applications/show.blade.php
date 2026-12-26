@@ -199,7 +199,7 @@
                         <option value="electronic">Electronic Endorsement Acknowledgement</option>
                         <option value="uploaded_document">Upload Signed Endorsement Document</option>
                     </select>
-                    <input type="file" name="signed_document" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-xs">
+                    <input type="file" name="signed_document" accept="image/*,application/pdf" class="w-full text-xs">
                     <textarea name="comments" rows="2" placeholder="Endorsement comments..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"></textarea>
                     <button type="submit" class="w-full rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-semibold py-2 text-xs">Submit My Endorsement</button>
                 </form>
