@@ -59,6 +59,17 @@ class PublicWebsiteSmokeTest extends TestCase
             ->assertSee('Solar Engineers, Dealers, Installers, Technicians, and Consultants.')
             ->assertSee('Admission and Registration Procedure');
 
+        $this->get('/news')->assertOk()
+            ->assertSee('ABSID Digital Membership Portal')
+            ->assertSee('images/news/solar-portal-verification.jpg')
+            ->assertSee('LiFePO4 Lithium vs. Tubular Lead-Acid Batteries')
+            ->assertDontSee('No published news articles or announcements yet.');
+
+        $this->get('/news/absid-digital-membership-portal-and-online-verification-live')
+            ->assertOk()
+            ->assertSee('images/news/solar-portal-verification.jpg')
+            ->assertSee('Illustrative renewable-energy graphic');
+
         $this->get('/contact')->assertOk()
             ->assertSee('#4, Kashim Ibrahim Road, Old G.R.A Makurdi, Benue State')
             ->assertSee('+234(0) 803 636 1418')

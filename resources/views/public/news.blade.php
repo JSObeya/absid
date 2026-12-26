@@ -23,12 +23,22 @@
     </form>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         @forelse($posts as $post)
-            <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col justify-between shadow-xs">
-                <div class="p-6">
-                    <span class="text-xs font-semibold text-[#16A34A]">{{ ucfirst(str_replace('_', ' ', $post->category)) }}</span>
-                    <h2 class="text-lg font-bold text-[#0F172A] mt-1.5">{{ $post->title }}</h2>
-                    <p class="text-xs text-slate-500 mt-1">{{ $post->published_at?->format('d M Y') }}</p>
-                    @if($post->excerpt)<p class="text-sm text-slate-600 mt-3 line-clamp-3">{{ $post->excerpt }}</p>@endif
+            <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col justify-between shadow-xs hover:border-[#16A34A] transition">
+                <div>
+                    @if($post->featured_image)
+                        <a href="{{ route('news.show', $post->slug) }}" class="block relative aspect-video bg-slate-900 overflow-hidden">
+                            <img src="{{ asset($post->featured_image) }}" alt="{{ $post->featured_image_alt ?: $post->title }}" loading="lazy" class="w-full h-full object-cover">
+                            <span class="absolute bottom-2 right-2 rounded bg-slate-900/75 px-2 py-0.5 text-[10px] font-medium text-slate-200">Illustrative Image</span>
+                        </a>
+                    @endif
+                    <div class="p-6">
+                        <span class="text-xs font-semibold text-[#16A34A]">{{ ucfirst(str_replace('_', ' ', $post->category)) }}</span>
+                        <h2 class="text-lg font-bold text-[#0F172A] mt-1.5">
+                            <a href="{{ route('news.show', $post->slug) }}" class="hover:text-[#14532D] transition">{{ $post->title }}</a>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">{{ $post->published_at?->format('d M Y') }}</p>
+                        @if($post->excerpt)<p class="text-sm text-slate-600 mt-3 line-clamp-3">{{ $post->excerpt }}</p>@endif
+                    </div>
                 </div>
                 <div class="px-6 py-4 border-t border-slate-100">
                     <a href="{{ route('news.show', $post->slug) }}" class="text-sm font-semibold text-[#14532D] hover:underline">Read full update &rarr;</a>

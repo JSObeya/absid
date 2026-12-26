@@ -266,9 +266,14 @@
             <a href="{{ route('news.index') }}" class="text-xs font-semibold text-[#14532D] hover:underline">View all</a>
         </div>
         @forelse($latestPosts as $post)
-            <a href="{{ route('news.show', $post->slug) }}" class="block py-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 rounded-lg px-2 -mx-2 transition">
-                <p class="text-xs text-slate-500">{{ $post->published_at?->format('d M Y') }} &bull; {{ ucfirst(str_replace('_', ' ', $post->category)) }}</p>
-                <p class="text-sm font-bold text-[#0F172A] mt-0.5">{{ $post->title }}</p>
+            <a href="{{ route('news.show', $post->slug) }}" class="flex items-start gap-3 py-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 rounded-lg px-2 -mx-2 transition">
+                @if($post->featured_image)
+                    <img src="{{ asset($post->featured_image) }}" alt="{{ $post->featured_image_alt ?: $post->title }}" loading="lazy" class="w-16 h-12 rounded-lg object-cover shrink-0 mt-0.5">
+                @endif
+                <div class="min-w-0">
+                    <p class="text-xs text-slate-500">{{ $post->published_at?->format('d M Y') }} &bull; {{ ucfirst(str_replace('_', ' ', $post->category)) }}</p>
+                    <p class="text-sm font-bold text-[#0F172A] mt-0.5 line-clamp-2">{{ $post->title }}</p>
+                </div>
             </a>
         @empty
             <p class="text-sm text-slate-500 py-4">Official announcements will appear here once published by ABSID.</p>

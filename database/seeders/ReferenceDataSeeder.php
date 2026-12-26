@@ -21,6 +21,7 @@ class ReferenceDataSeeder extends Seeder
         $this->seedDocumentTemplates();
         $this->seedSystemPages();
         $this->seedFaqs();
+        \App\Support\StarterNewsPosts::seedAll();
     }
 
     private function seedSettings(): void
