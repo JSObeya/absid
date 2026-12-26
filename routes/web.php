@@ -314,6 +314,7 @@ Route::middleware(['auth', 'active.user', 'verified', '2fa', 'permission:admin.a
 
         // Users, Roles, Executive Appointments, Settings, Audit Logs
         Route::get('/users', [OperationsAdminController::class, 'usersIndex'])->name('users.index');
+        Route::post('/users', [OperationsAdminController::class, 'storeUser'])->name('users.store');
         Route::post('/users/{user}/update', [OperationsAdminController::class, 'updateUser'])->name('users.update');
         Route::post('/users/{user}/verify-email', [OperationsAdminController::class, 'verifyUserEmail'])->name('users.verify-email');
         Route::post('/users/{user}/send-reset-link', [OperationsAdminController::class, 'sendUserPasswordResetLink'])->name('users.send-reset-link');

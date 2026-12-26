@@ -1017,6 +1017,117 @@ class OperationsAdminController extends Controller
         ]);
     }
 
+    public function storeUser(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('users.manage_roles'), 403);
+
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email', ''))),
+        ]);
+
+        $sendResetLink = $request->boolean('send_reset_link');
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'password' => [
+                $sendResetLink ? 'nullable' : 'required',
+                'confirmed',
+                \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers(),
+            ],
+            'roles' => ['required', 'array', 'min:1'],
+            'roles.*' => ['string', 'exists:roles,name'],
+            'mark_verified' => ['nullable', 'boolean'],
+            'send_reset_link' => ['nullable', 'boolean'],
+            'record_appointment' => ['nullable', 'boolean'],
+            'appointment_title' => ['required_if:record_appointment,1', 'nullable', 'string', 'max:120'],
+            'appointed_at' => ['nullable', 'date'],
+        ], [
+            'password.required' => 'Enter a temporary password or tick "Send password setup link via email".',
+            'roles.required' => 'Select at least one role for the official or user.',
+            'appointment_title.required_if' => 'Enter the official Office Title when recording an Executive Council Appointment.',
+        ]);
+
+        $markVerified = $request->boolean('mark_verified', true);
+        $recordAppointment = $request->boolean('record_appointment');
+        $rawPassword = ! empty($validated['password']) ? $validated['password'] : Str::random(32);
+
+        $result = DB::transaction(function () use ($request, $validated, $markVerified, $recordAppointment, $rawPassword) {
+            $user = User::create([
+                'name' => trim($validated['name']),
+                'email' => $validated['email'],
+                'phone' => trim((string) ($validated['phone'] ?? '')) ?: null,
+                'password' => \Illuminate\Support\Facades\Hash::make($rawPassword),
+                'is_active' => true,
+            ]);
+
+            if ($markVerified) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
+
+            $user->syncRoles($validated['roles']);
+            $user->forgetCachedPermissions();
+
+            $appointment = null;
+            if ($recordAppointment) {
+                $appointment = ExecutiveAppointment::create([
+                    'user_id' => $user->id,
+                    'title' => trim((string) $validated['appointment_title']),
+                    'appointed_at' => $validated['appointed_at'] ?? now()->toDateString(),
+                    'can_endorse' => $user->can('applications.endorse'),
+                    'is_active' => true,
+                    'created_by' => $request->user()->id,
+                ]);
+
+                $this->audit->log('governance.executive_appointed', $appointment, null, [
+                    'user_id' => $user->id,
+                    'title' => $appointment->title,
+                    'can_endorse' => $appointment->can_endorse,
+                ], $request->user());
+            }
+
+            $this->audit->log('security.user_created_by_admin', $user, null, [
+                'email' => $user->email,
+                'roles' => $validated['roles'],
+                'email_verified' => $markVerified,
+                'appointment_recorded' => $appointment !== null,
+            ], $request->user());
+
+            return ['user' => $user, 'appointment' => $appointment];
+        });
+
+        /** @var User $createdUser */
+        $createdUser = $result['user'];
+        $notes = [];
+
+        if ($sendResetLink) {
+            try {
+                $brokerStatus = \Illuminate\Support\Facades\Password::sendResetLink(['email' => $createdUser->email]);
+                $notes[] = $brokerStatus === \Illuminate\Support\Facades\Password::RESET_LINK_SENT
+                    ? 'password setup link emailed'
+                    : 'password email status: '.__($brokerStatus);
+            } catch (\Throwable $e) {
+                $notes[] = 'account created, but password email failed to send (you can retry via Email Password Reset Link)';
+            }
+        } elseif (! $markVerified) {
+            try {
+                $createdUser->sendEmailVerificationNotification();
+                $notes[] = 'verification email sent';
+            } catch (\Throwable $e) {
+                $notes[] = 'verification email could not be sent right now';
+            }
+        }
+
+        if ($result['appointment']) {
+            $notes[] = 'Executive Appointment recorded';
+        }
+
+        $suffix = $notes !== [] ? ' ('.implode('; ', $notes).')' : '';
+
+        return back()->with('success', "Official/user account created for {$createdUser->name}{$suffix}.");
+    }
+
     public function updateUser(Request $request, User $user): RedirectResponse
     {
         abort_unless($request->user()->can('users.manage_roles'), 403);

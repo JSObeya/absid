@@ -4,6 +4,103 @@
 
 @section('content')
 <div class="space-y-6">
+    {{-- Register New Official / User Account --}}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+        <details @if($errors->hasAny(['name', 'email', 'phone', 'password', 'roles', 'appointment_title'])) open @endif>
+            <summary class="cursor-pointer flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-bold text-base text-[#14532D] dark:text-emerald-400">+ Register New Official / User Account</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Create an official or staff account directly, assign role(s), verify email, and optionally record an Executive Council Appointment in one step.</p>
+                </div>
+                <span class="rounded-lg bg-[#14532D] text-white px-3 py-1.5 text-xs font-semibold shrink-0">Open Form</span>
+            </summary>
+
+            <form method="POST" action="{{ route('admin.users.store') }}" class="mt-5 pt-5 border-t border-slate-200 dark:border-slate-800 space-y-4 text-sm" x-data="{ recordAppt: {{ old('record_appointment') ? 'true' : 'false' }}, sendReset: {{ old('send_reset_link') ? 'true' : 'false' }}, showPass: false }">
+                @csrf
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <label class="block">
+                        <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Full Name *</span>
+                        <input type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. Engr. Official Name" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                    </label>
+                    <label class="block">
+                        <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Email Address *</span>
+                        <input type="email" name="email" value="{{ old('email') }}" required placeholder="official@example.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                    </label>
+                    <label class="block">
+                        <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Phone Number</span>
+                        <input type="text" name="phone" value="{{ old('phone') }}" placeholder="+234 800 000 0000" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                    </label>
+                </div>
+
+                {{-- Password & Verification Options --}}
+                <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Credentials &amp; Verification</p>
+                        <button type="button" @click="showPass = !showPass" class="text-xs font-semibold text-[#14532D] dark:text-emerald-400 hover:underline" x-text="showPass ? 'Hide Passwords' : 'Show Passwords'"></button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <label class="block">
+                            <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Temporary Password <span class="font-normal text-slate-500" x-text="sendReset ? '(Optional when emailing setup link)' : '* (min 8 chars, upper, lower, number)'"></span></span>
+                            <input :type="showPass ? 'text' : 'password'" name="password" :required="!sendReset" autocomplete="new-password" placeholder="Enter temporary password" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">
+                        </label>
+                        <label class="block">
+                            <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Confirm Temporary Password</span>
+                            <input :type="showPass ? 'text' : 'password'" name="password_confirmation" :required="!sendReset" autocomplete="new-password" placeholder="Re-enter temporary password" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2">
+                        </label>
+                    </div>
+                    <div class="flex flex-wrap gap-5 text-xs">
+                        <label class="inline-flex items-center gap-2 font-medium">
+                            <input type="hidden" name="mark_verified" value="0">
+                            <input type="checkbox" name="mark_verified" value="1" @checked(old('mark_verified', '1') == '1')>
+                            Mark email as verified immediately (ready to sign in)
+                        </label>
+                        <label class="inline-flex items-center gap-2 font-medium">
+                            <input type="checkbox" name="send_reset_link" value="1" x-model="sendReset">
+                            Send password setup link via email
+                        </label>
+                    </div>
+                </div>
+
+                {{-- Role Assignment --}}
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">Assign Role(s) *</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 text-xs">
+                        @foreach($roles as $r)
+                            <label class="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer">
+                                <input type="checkbox" name="roles[]" value="{{ $r->name }}" @checked(in_array($r->name, old('roles', []), true))>
+                                <span class="font-medium">{{ ucwords(str_replace('_', ' ', $r->name)) }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Optional Executive Council Appointment --}}
+                <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-[#14532D] dark:text-emerald-400 cursor-pointer">
+                        <input type="checkbox" name="record_appointment" value="1" x-model="recordAppt">
+                        Also record Active Executive Council Appointment (for application endorsements &amp; About page profile)
+                    </label>
+                    <div x-show="recordAppt" x-cloak class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <label class="block">
+                            <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Office Title *</span>
+                            <input type="text" name="appointment_title" value="{{ old('appointment_title') }}" :required="recordAppt" placeholder="e.g. President, General Secretary, Treasurer" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                        </label>
+                        <label class="block">
+                            <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Appointment Date</span>
+                            <input type="date" name="appointed_at" value="{{ old('appointed_at', now()->toDateString()) }}" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end">
+                    <button type="submit" class="rounded-xl bg-[#14532D] hover:bg-[#16A34A] text-white font-semibold px-6 py-2.5 text-sm transition">
+                        Register Official / User
+                    </button>
+                </div>
+            </form>
+        </details>
+    </div>
+
     {{-- Appoint Active Executive --}}
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
         <h2 class="font-bold text-base mb-2">Record Active Executive Council Appointment</h2>
