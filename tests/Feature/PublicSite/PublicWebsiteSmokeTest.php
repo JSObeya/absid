@@ -64,6 +64,22 @@ class PublicWebsiteSmokeTest extends TestCase
             ->assertSee('+234(0) 803 636 1418')
             ->assertSee('absedi.ng@gmail.com');
 
+        // All 12 technical resource categories have published interim reference notes
+        $this->get('/resources')->assertOk()
+            ->assertSee('Solar PV Array Site Survey, Mounting')
+            ->assertSee('DC &amp; AC Electrical Safety Essentials', false)
+            ->assertDontSee('No approved technical resources published in this category yet.');
+
+        $this->assertSame(12, \App\Models\ResourceCategory::count());
+        foreach (\App\Models\ResourceCategory::all() as $rc) {
+            $note = \App\Models\TechnicalResource::where('resource_category_id', $rc->id)->released()->first();
+            $this->assertNotNull($note, "Missing published interim note for category {$rc->name}");
+            $this->get(route('resources.show', $note->slug))
+                ->assertOk()
+                ->assertSee($note->title)
+                ->assertSee('Interim Reference Note');
+        }
+
         $admin = \App\Models\User::factory()->create(['email_verified_at' => now()]);
         $admin->assignRole('super_admin');
         $this->actingAs($admin)

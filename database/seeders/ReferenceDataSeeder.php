@@ -133,6 +133,8 @@ class ReferenceDataSeeder extends Seeder
                 ]
             );
         }
+
+        \App\Support\InterimTechnicalResources::seedAll();
     }
 
     private function seedDocumentTemplates(): void
