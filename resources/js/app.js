@@ -7,19 +7,29 @@ window.renderLucideIcons = () => {
     createIcons({ icons });
 };
 
+const syncThemeToggleButtons = () => {
+    const isDark = document.documentElement.classList.contains('dark');
+    for (const btn of document.querySelectorAll('[data-theme-toggle]')) {
+        btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    }
+};
+
 window.toggleAbsidTheme = () => {
     const html = document.documentElement;
     const next = html.classList.contains('dark') ? 'light' : 'dark';
     html.classList.toggle('dark', next === 'dark');
     localStorage.setItem('absid-theme', next);
+    syncThemeToggleButtons();
 };
 
 document.addEventListener('DOMContentLoaded', () => {
     window.renderLucideIcons();
+    syncThemeToggleButtons();
 });
 
 document.addEventListener('livewire:navigated', () => {
     window.renderLucideIcons();
+    syncThemeToggleButtons();
 });
 
 function attachContentEditors() {

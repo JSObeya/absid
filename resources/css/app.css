@@ -216,3 +216,73 @@
     background-color: #14532D;
     border-color: rgba(250, 204, 21, 0.55);
 }
+
+/* Public Website Dark Mode Surface & Contrast Harmony */
+.dark body.absid-public-site {
+    background-color: #020617;
+    color: #F1F5F9;
+}
+.dark .absid-public-site header {
+    background-color: rgba(15, 23, 42, 0.95);
+    border-color: #1E293B;
+}
+.dark .absid-public-site .bg-white {
+    background-color: #0F172A;
+}
+.dark .absid-public-site .bg-\[\#F8FAFC\],
+.dark .absid-public-site .bg-slate-50 {
+    background-color: #0B1220;
+}
+.dark .absid-public-site .bg-slate-100 {
+    background-color: #1E293B;
+}
+.dark .absid-public-site .bg-emerald-50 {
+    background-color: rgba(20, 83, 45, 0.35);
+}
+.dark .absid-public-site .bg-amber-50 {
+    background-color: rgba(120, 53, 15, 0.3);
+}
+.dark .absid-public-site .border-slate-200,
+.dark .absid-public-site .border-slate-300,
+.dark .absid-public-site .border-slate-100 {
+    border-color: #1E293B;
+}
+.dark .absid-public-site .border-emerald-200,
+.dark .absid-public-site .border-emerald-300 {
+    border-color: #166534;
+}
+.dark .absid-public-site .text-\[\#0F172A\],
+.dark .absid-public-site .text-slate-900,
+.dark .absid-public-site .text-slate-800 {
+    color: #F8FAFC;
+}
+.dark .absid-public-site .text-slate-700 {
+    color: #E2E8F0;
+}
+.dark .absid-public-site .text-slate-600 {
+    color: #CBD5E1;
+}
+.dark .absid-public-site .text-slate-500 {
+    color: #94A3B8;
+}
+.dark .absid-public-site .text-\[\#14532D\]:not(.bg-\[\#FACC15\]) {
+    color: #4ADE80;
+}
+.dark .absid-public-site .bg-\[\#FACC15\] {
+    color: #0F172A;
+}
+.dark .absid-public-site .hover\:bg-slate-100:hover,
+.dark .absid-public-site .hover\:bg-slate-50:hover {
+    background-color: #1E293B;
+}
+.dark .absid-public-site main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]),
+.dark .absid-public-site main select,
+.dark .absid-public-site main textarea {
+    background-color: #020617;
+    color: #F8FAFC;
+    border-color: #334155;
+}
+.dark .absid-public-site main input::placeholder,
+.dark .absid-public-site main textarea::placeholder {
+    color: #64748B;
+}

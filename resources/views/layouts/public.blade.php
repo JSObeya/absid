@@ -35,6 +35,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+    <script>
+        if (localStorage.getItem('absid-theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
     <style>
@@ -47,7 +52,7 @@
     </style>
     @stack('head')
 </head>
-<body class="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A] antialiased">
+<body class="absid-public-site min-h-full flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100 antialiased">
     @include('partials.activity-indicator')
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#14532D] focus:px-4 focus:py-2 focus:text-white focus:shadow-lg">
         Skip to main content
@@ -134,6 +139,10 @@
 
                 {{-- Desktop Actions --}}
                 <div class="hidden lg:flex items-center gap-2 shrink-0">
+                    <button type="button" data-theme-toggle onclick="window.toggleAbsidTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Toggle light/dark mode" aria-label="Toggle light or dark mode">
+                        <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-[#FACC15]"></i>
+                    </button>
                     @auth
                         <a href="{{ auth()->user()->can('admin.access') ? route('admin.dashboard') : route('member.dashboard') }}"
                            class="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16A34A] transition shadow-xs">
@@ -141,7 +150,7 @@
                             Dashboard
                         </a>
                     @else
-                        <a href="{{ route('login') }}" class="rounded-lg px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">
+                        <a href="{{ route('login') }}" class="rounded-lg px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                             Sign In
                         </a>
                         <a href="{{ route('register') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16A34A] transition shadow-xs">
@@ -150,21 +159,29 @@
                     @endauth
                 </div>
 
-                {{-- Mobile Hamburger --}}
-                <button type="button"
-                        @click="mobileOpen = !mobileOpen"
-                        :aria-expanded="mobileOpen.toString()"
-                        aria-controls="mobile-menu"
-                        aria-label="Toggle navigation menu"
-                        class="lg:hidden inline-flex items-center justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100">
-                    <i data-lucide="menu" class="w-6 h-6" x-show="!mobileOpen"></i>
-                    <i data-lucide="x" class="w-6 h-6" x-show="mobileOpen" x-cloak></i>
-                </button>
+                {{-- Mobile Theme Toggle & Hamburger --}}
+                <div class="lg:hidden flex items-center gap-1.5">
+                    <button type="button" data-theme-toggle onclick="window.toggleAbsidTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Toggle light/dark mode" aria-label="Toggle light or dark mode">
+                        <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-[#FACC15]"></i>
+                    </button>
+                    <button type="button"
+                            @click="mobileOpen = !mobileOpen"
+                            :aria-expanded="mobileOpen.toString()"
+                            aria-controls="mobile-menu"
+                            aria-label="Toggle navigation menu"
+                            class="inline-flex items-center justify-center rounded-lg p-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <i data-lucide="menu" class="w-6 h-6" x-show="!mobileOpen"></i>
+                        <i data-lucide="x" class="w-6 h-6" x-show="mobileOpen" x-cloak></i>
+                    </button>
+                </div>
             </div>
 
             {{-- Mobile Menu --}}
             @if($customLinks->where('location','mobile')->whereNull('parent')->isNotEmpty())
-                @php($headerMenu=$customLinks->where('location','mobile'))
+                @php
+                    $headerMenu = $customLinks->where('location', 'mobile');
+                @endphp
             @endif
             <div id="mobile-menu" x-show="mobileOpen" x-transition x-cloak class="lg:hidden border-t border-slate-200 py-3 space-y-1">
                 @if($headerMenu->whereNull('parent')->isNotEmpty())
